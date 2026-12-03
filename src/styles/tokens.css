@@ -1,0 +1,87 @@
+/*
+  Design tokens. Provenance: see src/design/BRAND_PROVENANCE.md.
+  VERIFIED = custom-property value read from the public reference site's stylesheet on 2026-12-03.
+  PROVISIONAL = proposal for this prototype; replace after brand review.
+*/
+:root {
+  /* Color — VERIFIED values from the reference stylesheet */
+  --c-black: #000;
+  --c-white: #fff;
+  --c-green: #60ffd4;
+  --c-pink: #ff68ff;
+  --c-yellow: #ffec00;
+  --c-snow: #f3f3f3;
+  --c-charcoal: #757575;
+  --c-neutral-dark: #444;
+  --c-neutral-darkest: #111;
+  --c-success-bg: #cef5ca;
+  --c-success-ink: #114e0b;
+  --c-warning-bg: #fcf8d8;
+  --c-warning-ink: #5e5515;
+  --c-error-bg: #f8e4e4;
+  --c-error-ink: #3b0b0b;
+  --c-focus: #2d62ff;
+
+  /* Color — PROVISIONAL additions */
+  --c-paper: #fbfaf6;
+  --c-ink-soft: #2a2a2a;
+  --c-muted: #5c5c5c; /* darker than charcoal for AA text contrast on paper */
+
+  /* Radii & borders — VERIFIED values */
+  --r-tiny: 1rem;
+  --r-small: 1.5rem;
+  --r-regular: 2rem;
+  --r-big: 4rem;
+  --b-small: 0.2rem;
+  --b-medium: 0.25rem;
+  --b-big: 0.5rem;
+
+  /* Type — family names VERIFIED (Space Grotesk, Bitter, Wosker); Wosker is not available here,
+     so Anton is a PROVISIONAL stand-in for display headings. */
+  --f-display: 'Anton', 'Wosker', Impact, sans-serif;
+  --f-body: 'Space Grotesk', system-ui, sans-serif;
+  --f-serif: 'Bitter', Georgia, serif;
+
+  /* Spacing & shadow — PROVISIONAL */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --shadow-offset: 6px 6px 0 var(--c-black);
+  --shadow-offset-sm: 3px 3px 0 var(--c-black);
+
+  /* Motion — PROVISIONAL tokens. Scaled by --m-scale (slow playback) and zeroed when reduced. */
+  --m-scale: 1;
+  --m-amp: 1;
+  --m-feedback: calc(150ms * var(--m-scale));
+  --m-state: calc(240ms * var(--m-scale));
+  --m-celebrate: calc(650ms * var(--m-scale));
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+[data-motion='calm'] {
+  --m-amp: 0.5;
+  --m-feedback: calc(120ms * var(--m-scale));
+  --m-state: calc(200ms * var(--m-scale));
+  --m-celebrate: calc(450ms * var(--m-scale));
+}
+
+[data-motion='expressive'] {
+  --m-amp: 1;
+}
+
+[data-motion='reduced'] {
+  --m-amp: 0;
+  --m-feedback: 0.01ms;
+  --m-state: 0.01ms;
+  --m-celebrate: 0.01ms;
+}
+
+[data-slowmo='true'] {
+  --m-scale: 5;
+}

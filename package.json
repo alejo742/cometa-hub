@@ -1,0 +1,32 @@
+{
+  "name": "cometa-hub-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local prototype of Cometa Hub with synthetic data only. Not deployed.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "build": "tsc --noEmit -p . && vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "qa": "node qa/journeys.mjs"
+  },
+  "dependencies": {
+    "@fontsource/anton": "^5.1.0",
+    "@fontsource/bitter": "^5.1.0",
+    "@fontsource/space-grotesk": "^5.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "1.58",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,119 @@
+# Development report · first local prototype
+
+Date: 2026-12-03 · Stack: React 19, TypeScript (strict), Vite 7, React Router 7, CSS motion (no motion library), Vitest 4, Playwright (QA only). This stack is provisional and chosen only for a local prototype.
+
+## 1. Run
+
+```bash
+npm install
+npm run build && npm run preview     # → http://127.0.0.1:4173
+```
+
+To reopen later, run `npm run preview` again from this folder (after a `npm run build` if the code changed). `npm run dev` serves on http://127.0.0.1:5173 with live reload. Both bind to localhost only.
+
+## 2. What works
+
+All four journeys run end to end in the browser.
+
+1. **Receipt request.** Starting from Mi espacio:
+   - open the books receipt request and read its linked policy (opened from the request, with a link back);
+   - select a local PDF, JPEG or PNG (validated by type, signature and size, with a local preview), or pick a synthetic sample;
+   - review the proposed fields, edit them (the proposed value is kept beside the confirmed one), save a draft, confirm review and submit;
+   - see the reference (`CMT-2026-####`) and the status.
+
+   Staff then preview the member-facing correction and request a change. The member resubmits from prefilled values. Both revisions, the review and the full transition history are preserved.
+2. **Trajectory.** The member adds an experience (a missing start date is refused, never invented). They run the simulated CV extraction and accept or reject 4 proposed changes, each shown as a before/after diff. A rejected change keeps the original. A proposal with no date must be completed before it can be accepted. Confirming then stores an immutable, dated snapshot for "Reporte 2026-2", which completes the request as self-reported.
+3. **Mentor and meeting.** The member filters mentors by topic or search, reads why each one is suggested and requests help. They choose participants, duration, buffer and date range, and see common slots in every participant's named zone. The result is a meeting *proposal*. Covered cases:
+   - accepted (Lucía);
+   - declined (Ana, who has manual availability only);
+   - capacity full (Mateo);
+   - no common time (Sofía in Tokyo);
+   - missing consent, then simulated consent (Diego: disconnected calendar plus manual availability);
+   - partial coverage (Lucía) and stale data (Mateo).
+4. **Resource maintenance.** Staff edit "Cómo presentar comprobantes de libros", set owner, audience and review date, and publish v2 (a change note is required; v1 is kept). They then attach the resource to another request. The member finds v2 by search and from that request. Submissions record which policy version the person saw.
+
+The other requirements are also in place:
+
+- **Requests**
+  - "Response required" is separate from "attendance optional": answering "no" completes the workshop response.
+  - Not applicable (with a basis), waived, cancelled, changes requested and completed are distinct states.
+  - Opening an external link never completes anything.
+  - "Overdue" is derived and never applied while a submission awaits review.
+  - Reminders are an in-app preview that checks the current state first.
+- **Benefits**
+  - Staff create a new category (for example "Congresos", reimbursement) as data, with configurable evidence and fields. The stipend requires no evidence.
+  - Awards are explicit per person, and recorded payments are tracked separately.
+  - Approving evidence never records a payment.
+  - Money is stored as integer minor units with an explicit currency. Totals are grouped by currency, and USD and CLP are never summed.
+  - "Por documentar" (still to document) is labelled as not a bank balance.
+  - University-aid members (Diego, Sofía) have no Cometa award.
+- **Files**
+  - Unsupported HEIC/DOCX, mismatched signatures, empty, oversized and damaged files each get a specific message and a manual-entry path.
+  - Duplicate checksums raise a "posible duplicado" (possible duplicate) warning that is explicitly not an accusation.
+- **Double submission**
+  - The button guards against a second activation, and the repository is idempotent per key.
+  - A simulated lost response leads to a "No sabemos si llegó" panel ("we don't know if it arrived"). From there, "Revisar estado" (check status) or "Reintentar" (retry) returns the original reference without duplicating the submission.
+- **Wellbeing (TTC):** only a restricted booking entry concept, visible only to the member, with no health data. The booking button is disabled.
+- **Motion lab:** 8 experiments, each with a stable name, trigger, timing, purpose and reduced alternative. Each has A/B variants, keep/change/remove decisions, notes, slow motion (×5) and a copyable manifest. The chosen variants become app-wide defaults, and "remove" renders the static version. Three settings are available: calm, expressive and reduced (or follow the system setting).
+
+## Simulated
+
+- **Extraction:** deterministic and labelled "Simulación" (simulation). Synthetic sample files have predefined proposals with provenance and confidence. For a real local file the UI says "no leímos tu archivo" ("we did not read your file") and offers manual entry, plus example values marked as not coming from the file.
+- **Availability:** synthetic free/busy with coverage and freshness. Calendar connection buttons are visibly disabled.
+- **Mentor replies, consent and lost network responses:** triggered by buttons labelled as prototype controls.
+- **Latency:** simulated (300–800 ms) so loading states are visible.
+- **The Miembro/Staff role switch:** view only.
+
+## 3. Checks
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (strict TS) | pass |
+| `npm run build` | pass |
+| `npm test`: 34 tests (interval union/intersection/subtraction, buffers, DST spring-forward, cross-midnight, cross-zone intersection, unknown ≠ free, disconnected/stale/partial sources, consent, no-common-time; transitions; double submission; history kept on resubmission; approval ≠ payment; currency-safe totals and parsing; benefit as data; resource versions; CV rejection) | 34/34 pass |
+| `npm run qa`: Playwright with local Chrome. Journeys 1–4 plus the extra states, at 1280×900 (normal motion) and 390×844 (`prefers-reduced-motion: reduce`) | 117/117 pass |
+| `npm audit` | 0 vulnerabilities (after upgrading Vitest to v4) |
+
+The QA script covers:
+
+- **Accessibility basics:** the skip link is the first Tab stop and the focus outline is visible.
+- **Layout and errors:** no horizontal overflow at 390 px, and no console or HTTP errors.
+- **States:** empty states, the 404 page, unreadable and missing-total files, idempotent retry, and motion preferences stored without synthetic state.
+
+I also reviewed screenshots of the home page, meeting finder (mobile) and staff review.
+
+The QA run found and I fixed three real bugs:
+
+- The lost-response recovery panel disappeared once the repository recorded the submission.
+- A decorative planet widened the mobile page.
+- The header links overflowed at 390 px.
+
+### Unresolved and limits
+
+- **Accessibility testing.** Keyboard testing covered the skip link, focus visibility and native controls. I did not do a complete keyboard-only pass of every journey, a screen-reader pass or a contrast audit. Touch was checked only as layout at 390 px, not on a device.
+- **Data does not survive a reload by default.** State lives in memory. An opt-in setting in Ajustes persists *synthetic* state (local file names are scrubbed). Motion preferences persist. A reset control is available.
+- **File previews.** Local file previews exist only in the current tab. Staff can preview a local file only in the same tab session. Originals are never stored, so the claim that "originals are kept with each revision" holds as metadata only in this prototype.
+- **Meeting finder.** Slots are aligned to a 30-minute UTC grid, so a window starting at :15 can be missed. Working windows are fixed per person, with no quiet hours or ranking for time-zone fairness.
+- **Staff screens.** The staff nav highlight is lost on the review detail route. Waiving is available in the repository but exposed only for assignments that have not been reviewed yet.
+- **Bundle size.** The JS bundle is about 500 kB minified (153 kB gzip). There is no code splitting.
+- **Version control.** The folder is not a git repository. Nothing was committed or pushed.
+
+## 4. Three choices for Alejandro to review (in `/motion`)
+
+1. **Primary button: A "Estela" vs B "Sombra que salta".** In A, a pink/green streak crosses *inside* the button, so the hit area never moves. In B, the button lifts 2 px and a pink offset shadow snaps under it, which is more brutalist but physically moves the button. Default: A.
+2. **Successful submission: A "Cometa" vs B "Sello".** In A, a small comet flies (under 700 ms) from the confirmation to the "Historial" marker it points to. B is a "Recibido ✓" stamp that settles in place. A is the more on-brand experiment. B is calmer, and its static form is already the reduced-motion version. Decide whether the comet appears on every submission or only on milestones.
+3. **Home composition and display type.** The giant "HOLA, VALERIA" with a tilted pink band, a green next-action card with an offset shadow and planet, and a numbered "Después" list. Check whether this editorial scale is right for weekly use or should shrink after the first visit. Anton stands in for the site's `Wosker`; whether Wosker is licensed for product use is the open question.
+
+## 5. Next smallest production slice (not implemented)
+
+Make **journey 1 (one receipt request) real for an invited pilot of about 5 members and 1 reviewer**:
+
+- invite-only authentication;
+- server-side authorization by assignment and reviewer scope;
+- durable Postgres records for assignments, submissions, revisions and reviews, with idempotency keys enforced on the server;
+- private object storage for originals with server-side type and size validation;
+- an audit log;
+- one configured benefit (books) and one published policy version;
+- no extraction: manual entry only, with the extraction interface kept as a seam.
+
+Everything else stays on synthetic data until staff confirm the operating model for that workflow.

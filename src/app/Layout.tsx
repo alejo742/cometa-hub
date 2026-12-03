@@ -1,0 +1,142 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useApp, type Role } from './AppContext';
+
+const MEMBER_NAV = [
+  { to: '/', label: 'Mi espacio', end: true },
+  { to: '/gestiones', label: 'Mis gestiones' },
+  { to: '/comunidad', label: 'Comunidad' },
+  { to: '/recursos', label: 'Recursos' },
+  { to: '/trayectoria', label: 'Mi trayectoria' },
+];
+
+const STAFF_NAV = [
+  { to: '/staff', label: 'Revisión', end: true },
+  { to: '/staff/solicitudes', label: 'Solicitudes' },
+  { to: '/staff/beneficios', label: 'Beneficios' },
+  { to: '/staff/recursos', label: 'Recursos' },
+];
+
+function Nav({ items }: { items: { to: string; label: string; end?: boolean }[] }) {
+  const { variant } = useApp();
+  const v = variant('navigation');
+  const list = useRef<HTMLUListElement>(null);
+  const location = useLocation();
+  const [box, setBox] = useState<{ x: number; w: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = list.current?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+      setBox(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [location.pathname, items]);
+
+  const indicator = v === 'a' || v === 'off';
+  return (
+    <nav className="main-nav" aria-label="Principal">
+      <ul className="nav-list" ref={list}>
+        {indicator && box && <li aria-hidden="true" className="nav-indicator" data-variant={v} style={{ width: box.w, transform: `translateX(${box.x}px)` }} />}
+        {items.map((i) => (
+          <li key={i.to}>
+            <NavLink to={i.to} end={i.end} className={!indicator ? 'nav-static' : undefined}>
+              {i.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function Layout() {
+  const { role, setRole, variant, announce } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const mainRef = useRef<HTMLElement>(null);
+  const first = useRef(true);
+
+  // Move focus to the new page title on navigation, for keyboard and screen-reader users.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const h = mainRef.current?.querySelector<HTMLElement>('[data-page-title]');
+    h?.focus({ preventScroll: false });
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
+  const switchRole = (r: Role) => {
+    setRole(r);
+    announce(r === 'staff' ? 'Vista de staff (control de prototipo).' : 'Vista de miembro (control de prototipo).');
+    navigate(r === 'staff' ? '/staff' : '/');
+  };
+
+  const isStaffPath = location.pathname.startsWith('/staff');
+  const reveal = variant('navigation') === 'b' ? 'b' : undefined;
+
+  return (
+    <>
+      <a href="#main" className="skip-link">
+        Saltar al contenido
+      </a>
+      <div className="proto-banner">
+        <p>
+          <strong>Prototipo local</strong> · datos sintéticos · nada se envía, sube ni agenda de verdad.
+        </p>
+        <div className="role-switch">
+          <span className="small">Control de prototipo (no es seguridad):</span>
+          <fieldset>
+            <legend>Ver como</legend>
+            {(['member', 'staff'] as Role[]).map((r) => (
+              <label key={r}>
+                <input type="radio" name="role" value={r} checked={role === r} onChange={() => switchRole(r)} />
+                {r === 'member' ? 'Miembro' : 'Staff'}
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      </div>
+      <header className="site-header">
+        <div className="header-row">
+          <Link to={role === 'staff' ? '/staff' : '/'} className="wordmark" aria-label="Cometa Hub, inicio. Marca provisional.">
+            <span className="wordmark-text">
+              cometa<span>·</span>hub
+            </span>
+            <span className="wordmark-tag">marca provisional</span>
+          </Link>
+          <div className="header-tools">
+            <Link to="/motion">
+              <span className="long">Laboratorio de movimiento</span>
+              <span className="short">Movimiento</span>
+            </Link>
+            <Link to="/ajustes">Ajustes</Link>
+          </div>
+        </div>
+        <Nav items={role === 'staff' ? STAFF_NAV : MEMBER_NAV} />
+      </header>
+      {role === 'member' && isStaffPath && (
+        <div className="page" style={{ paddingBottom: 0 }}>
+          <div className="callout" data-tone="warn">
+            Estás viendo una pantalla de staff con la vista de miembro. En producción, el servidor bloquearía este acceso.
+          </div>
+        </div>
+      )}
+      <main id="main" ref={mainRef}>
+        <div key={location.pathname} className={isStaffPath ? 'staff' : undefined}>
+          <div className="page" data-reveal={reveal}>
+            <Outlet />
+          </div>
+        </div>
+      </main>
+      <footer className="site-footer">
+        <div>
+          Cometa Hub · prototipo local con datos ficticios. Colores y nombres de fuentes verificados del sitio público; tipografía de titulares y marca son provisionales.
+        </div>
+      </footer>
+    </>
+  );
+}
