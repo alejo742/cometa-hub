@@ -65,6 +65,20 @@ async function run(name, viewport, reducedMotion) {
   await page.goto(BASE + '/');
   await page.waitForSelector('h1');
   await page.evaluate(() => document.fonts.ready);
+  // When Supabase is configured the app opens on the sign-in screen; QA explores the synthetic demo.
+  if (await page.getByRole('heading', { name: 'Entra a tu espacio' }).isVisible()) {
+    check(P('sign-in screen offers password, magic link and demo'),
+      (await page.getByLabel('Correo').isVisible()) && (await page.getByRole('button', { name: 'Enviarme un enlace' }).isVisible()) && (await page.getByRole('button', { name: 'Explorar la demo' }).isVisible()));
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    check(P('sign-in validates before calling the server'), await visible(page, 'Escribe un correo válido'));
+    if (viewport.width < 500) {
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(P('no horizontal overflow on sign-in'), overflow <= 1, `overflow=${overflow}px`);
+    }
+    await shot('00-sign-in');
+    await page.getByRole('button', { name: 'Explorar la demo' }).click();
+    await page.waitForSelector('text=Lo siguiente');
+  }
   check(P('Mi espacio renders greeting and next action'), (await visible(page, 'Lo siguiente')) && (await visible(page, 'Hola')));
   check(P('motion mode attribute'), (await page.evaluate(() => document.documentElement.dataset.motion)) === (reducedMotion === 'reduce' ? 'reduced' : 'expressive'));
   if (viewport.width < 500) {

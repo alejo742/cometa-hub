@@ -1,6 +1,6 @@
 # Progress
 
-_Local synthetic prototype. Last updated 2026-12-03._
+_Prototype + connected pilot. Last updated 2026-12-03._
 
 ## Done
 - Project started empty except `.env`, which is preserved and was never read.
@@ -15,8 +15,16 @@ _Local synthetic prototype. Last updated 2026-12-03._
 - Checks: typecheck ✓, build ✓, 34/34 unit tests ✓, 117/117 browser QA checks at 1280 px and 390 px (with reduced motion) ✓, npm audit 0 ✓.
 - README and DEVELOPMENT_REPORT written. Preview running on http://127.0.0.1:4173.
 
+- Supabase + auth (branch `worktree-supabase-auth`):
+  - schema with RLS, state-machine functions and a private evidence bucket;
+  - sign-in, magic link, "not linked" screen and demo mode;
+  - async API layer and signed previews.
+- Supabase checks: 47/47 pgTAP, 122/122 demo QA, 25/25 connected QA (local stack), lint clean.
+- Migration and synthetic seed applied to the hosted project.
+
 ## Now
-- Waiting for Alejandro's review of the motion and design choices (see DEVELOPMENT_REPORT §4).
+- Alejandro: link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);` in the SQL editor), set the auth Site URL and redirect URLs, and decide whether to push to GitHub.
+- Waiting for review of the motion and design choices (see DEVELOPMENT_REPORT §4).
 
 ## Blockers
 - None for the prototype.
@@ -24,4 +32,4 @@ _Local synthetic prototype. Last updated 2026-12-03._
   - "Wosker" font licensing (Anton stands in).
   - Official logo assets.
   - A full screen-reader pass.
-  - Whether to initialise git, which was not done without asking.
+  - Pushing to the public GitHub repo, which waits for confirmation.

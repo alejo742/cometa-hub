@@ -254,6 +254,8 @@ export interface EvidenceRef {
   pages: number;
   extraction: ExtractionStatus;
   duplicateOf?: string;
+  /** Connected mode only: object path in the private `evidence` bucket, `{personId}/{assignmentId}/{uuid}.{ext}`. */
+  storagePath?: string;
 }
 
 export interface FieldValue {

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { repo, useApp, useAppState } from '../../app/AppContext';
+import { useApp, useAppState } from '../../app/AppContext';
 import { at } from '../../data/fixtures';
 import { STATE_LABEL } from '../../domain/requests';
 import type { AssignmentState, RequestKind } from '../../domain/types';
 import { Button, Callout, Field, PageHead, Pill } from '../../ui/components';
+import { api } from '../../data/api';
 
 const KIND_LABEL: Record<RequestKind, string> = {
   evidence: 'Evidencia / comprobante',
@@ -74,7 +75,10 @@ export function StaffRequests() {
                   {d.resourceIds.map((rid) => (
                     <div key={rid} className="small">
                       {s.resources.find((r) => r.id === rid)?.versions.at(-1)?.title}{' '}
-                      <button className="btn btn-ghost btn-small" onClick={() => (repo.detachResource(d.id, rid), announce('Recurso desvinculado.'))} aria-label="Desvincular recurso">
+                      <button className="btn btn-ghost btn-small" onClick={async () => {
+                          const r = await api.detachResource(d.id, rid);
+                          announce(r.ok ? 'Recurso desvinculado.' : r.error);
+                        }} aria-label="Desvincular recurso">
                         quitar
                       </button>
                     </div>
@@ -97,11 +101,11 @@ export function StaffRequests() {
 
       <form
         className="card stack"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           setError('');
           const benefit = form.benefitId || undefined;
-          const r = repo.createRequest(
+          const r = await api.createRequest(
             {
               title: form.title,
               kind: form.kind,

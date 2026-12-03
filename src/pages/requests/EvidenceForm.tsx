@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { repo, simulateLatency, useApp, useAppState } from '../../app/AppContext';
 import { ME } from '../../data/fixtures';
 import { newId } from '../../data/repository';
+import { selectedFiles } from '../../data/files';
+import { signedEvidenceUrl } from '../../data/api';
+import { getMode } from '../../data/mode';
 import { duplicateChecksums, latestRevision } from '../../data/selectors';
 import { ACCEPTED_TYPES, checkLocalFile, EXAMPLE_VALUES_NOT_FROM_FILE, extractSample, SAMPLE_FILES } from '../../domain/extraction';
 import { isCurrencyCode, parseMajorToMinor, SUPPORTED_CURRENCIES } from '../../domain/money';
 import type { BenefitDefinition, EvidenceRef, FieldValue, RequestAssignment, RequestDefinition, SubmissionRevision } from '../../domain/types';
 import { Button, Callout, Field, SimBadge } from '../../ui/components';
+import { api } from '../../data/api';
 
 /** Object URLs for local previews live only in memory for this tab; never persisted or uploaded. */
 const previewUrls = new Map<string, string>();
@@ -81,12 +85,31 @@ export function Preview({ ev }: { ev: EvidenceRef }) {
     const sample = SAMPLE_FILES.find((f) => f.checksum === ev.checksum);
     return <div className="preview">{sample ? <SampleReceipt fileId={sample.id} /> : <p>Archivo de ejemplo</p>}</div>;
   }
-  const url = previewUrls.get(ev.id);
+  return <FilePreview ev={ev} />;
+}
+
+/** Local object URL in this tab, or (connected mode) a 5-minute signed URL for the uploaded original. */
+function FilePreview({ ev }: { ev: EvidenceRef }) {
+  const local = previewUrls.get(ev.id);
+  const [signed, setSigned] = useState<string | null>(null);
+  useEffect(() => {
+    if (local || !ev.storagePath || getMode() !== 'remote') return;
+    let live = true;
+    void signedEvidenceUrl(ev.storagePath).then((u) => live && setSigned(u));
+    return () => {
+      live = false;
+    };
+  }, [local, ev.storagePath]);
+  const url = local ?? signed;
   if (!url || ['unsupported', 'unreadable', 'too_large'].includes(ev.extraction))
     return (
       <div className="preview">
         <p className="muted" style={{ padding: 16 }}>
-          {url ? 'Sin vista previa para este archivo.' : 'Vista previa disponible solo en esta pestaña (el archivo no se guarda).'}
+          {url
+            ? 'Sin vista previa para este archivo.'
+            : ev.storagePath
+              ? 'Cargando vista previa del original guardado…'
+              : 'Vista previa disponible solo en esta pestaña (el archivo no se guarda).'}
         </p>
       </div>
     );
@@ -165,6 +188,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     };
     if (check.status === 'accepted') {
       previewUrls.set(id, URL.createObjectURL(file));
+      selectedFiles.set(id, file); // memory only; uploaded on save/submit in connected mode
       const dup = duplicateChecksums(repo.getState(), checksum);
       if (dup.length) ev.duplicateOf = dup[0].reference;
       announce('Archivo seleccionado. Este prototipo no lee su contenido: completa los datos a mano.');
@@ -225,7 +249,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     setBusy('draft');
     setError(null);
     await simulateLatency(300);
-    const r = repo.saveDraft(assignment.id, values, evidence, ME);
+    const r = await api.saveDraft(assignment.id, values, evidence, ME);
     setBusy(null);
     if (!r.ok) return setError(r.error);
     setSavedAt(Date.now());
@@ -246,7 +270,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     setBusy('submit');
     await simulateLatency(600);
     const confirmed = evidence.map((e) => (e.extraction === 'needs_confirmation' ? { ...e, extraction: 'confirmed' as const } : e));
-    const r = repo.submit({ assignmentId: assignment.id, idempotencyKey: keyRef.current, actor: ME, values, evidence: confirmed });
+    const r = await api.submit({ assignmentId: assignment.id, idempotencyKey: keyRef.current, actor: ME, values, evidence: confirmed });
     if (r.ok && prefs.simulateNetworkFailure && !uncertain) {
       // Simulated lost response: the repository recorded it, but the client did not hear back.
       setBusy(null);
@@ -319,7 +343,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                   onDrop={onDrop}
                 >
                   <span style={{ fontWeight: 700 }}>Arrastra un archivo o elige uno</span>
-                  <span className="small muted">PDF, JPEG o PNG · hasta 10 MB · se queda en tu navegador, no se sube</span>
+                  <span className="small muted">PDF, JPEG o PNG · hasta 10 MB · {getMode() === 'remote' ? 'se sube a un espacio privado solo al guardar o enviar' : 'se queda en tu navegador, no se sube'}</span>
                   <input
                     type="file"
                     accept={Object.entries(ACCEPTED_TYPES)
@@ -488,7 +512,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                 void (async () => {
                   setBusy('submit');
                   await simulateLatency(400);
-                  const r = repo.submit({ assignmentId: assignment.id, idempotencyKey: keyRef.current, actor: ME, values, evidence });
+                  const r = await api.submit({ assignmentId: assignment.id, idempotencyKey: keyRef.current, actor: ME, values, evidence });
                   setBusy(null);
                   if (r.ok) onSubmitted(r.value.revision, r.value.replayed);
                   else setError(r.error);

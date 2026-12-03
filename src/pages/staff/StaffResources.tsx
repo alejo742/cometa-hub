@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { repo, simulateLatency, useApp, useAppState } from '../../app/AppContext';
+import { simulateLatency, useApp, useAppState } from '../../app/AppContext';
 import type { Resource, ResourceDraft } from '../../domain/types';
 import { Button, Callout, EmptyState, Field, PageHead, Pill } from '../../ui/components';
+import { api } from '../../data/api';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const AUDIENCES = ['Toda la comunidad', 'Toda la comunidad estudiantil', 'Becarios con beneficio de libros', 'Becarios con beneficio de viaje', 'Becarios en EE. UU.', 'Estudiantes en EE. UU.'];
@@ -113,7 +114,7 @@ export function StaffResourceEditor() {
   async function save(): Promise<string | null> {
     setBusy('save');
     await simulateLatency(300);
-    const res = repo.saveResourceDraft(r?.id ?? null, payload());
+    const res = await api.saveResourceDraft(r?.id ?? null, payload());
     setBusy(null);
     if (!res.ok) {
       setMsg({ tone: 'error', text: res.error });
@@ -130,7 +131,7 @@ export function StaffResourceEditor() {
     if (!id) return;
     setBusy('publish');
     await simulateLatency(300);
-    const res = repo.publishResource(id);
+    const res = await api.publishResource(id);
     setBusy(null);
     if (!res.ok) return setMsg({ tone: 'error', text: res.error });
     setMsg({ tone: 'ok', text: `Publicada la versión ${res.value.version}. Las anteriores se conservan.` });
@@ -203,8 +204,8 @@ export function StaffResourceEditor() {
             {r?.draft && (
               <Button
                 kind="ghost"
-                onClick={() => {
-                  repo.discardResourceDraft(r.id);
+                onClick={async () => {
+                  await api.discardResourceDraft(r.id);
                   setD(draftFrom({ ...r, draft: undefined }));
                   setMsg({ tone: 'ok', text: 'Borrador descartado.' });
                 }}
@@ -249,8 +250,8 @@ export function StaffResourceEditor() {
                 </select>
                 <Button
                   disabled={!attachTo}
-                  onClick={() => {
-                    const res = repo.attachResource(attachTo, r.id);
+                  onClick={async () => {
+                    const res = await api.attachResource(attachTo, r.id);
                     setMsg(res.ok ? { tone: 'ok', text: `Vinculado a «${res.value.title}».` } : { tone: 'error', text: res.error });
                     if (res.ok) announce('Recurso vinculado a la solicitud.');
                     setAttachTo('');

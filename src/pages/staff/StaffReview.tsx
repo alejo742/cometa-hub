@@ -9,6 +9,7 @@ import { formatInZone } from '../../domain/time';
 import { Button, Callout, EmptyState, Field, PageHead, Pill, StatePill } from '../../ui/components';
 import { Preview } from '../requests/EvidenceForm';
 import { History } from '../requests/History';
+import { api } from '../../data/api';
 
 const STAFF_TZ = 'America/Lima';
 const FIELD_LABEL: Record<string, string> = { merchant: 'Comercio', purchaseDate: 'Fecha', total: 'Total', currency: 'Moneda' };
@@ -171,9 +172,9 @@ export function StaffReviewDetail() {
     setError('');
     setBusy(decision);
     await simulateLatency(400);
-    repo.beginReview(a!.id, STAFF_REVIEWER);
+    await api.beginReview(a!.id, STAFF_REVIEWER);
     const cleanNotes = Object.fromEntries(Object.entries(notes).filter(([, v]) => v.trim()));
-    const r = repo.review(a!.id, decision, STAFF_REVIEWER, decision === 'approved' ? message || 'Aprobado.' : message, cleanNotes);
+    const r = await api.review(a!.id, decision, STAFF_REVIEWER, decision === 'approved' ? message || 'Aprobado.' : message, cleanNotes);
     setBusy(null);
     if (!r.ok) return setError(r.error);
     announce(decision === 'approved' ? 'Envío aprobado. No se registró ningún pago.' : 'Pediste un cambio. El envío original queda en el historial.');
@@ -312,8 +313,8 @@ export function StaffReviewDetail() {
                     <div className="row">
                       <Button
                         size="small"
-                        onClick={() => {
-                          const r = repo.staffTransition(a.id, 'cancel', STAFF_REVIEWER, waiveReason);
+                        onClick={async () => {
+                          const r = await api.staffTransition(a.id, 'cancel', STAFF_REVIEWER, waiveReason);
                           if (!r.ok) setError(r.error);
                           else announce('Solicitud cancelada; el historial se conserva.');
                         }}

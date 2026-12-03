@@ -6,6 +6,7 @@ import { newId } from '../data/repository';
 import type { Experience, ExperienceKind, ProposedProfileChange } from '../domain/types';
 import { formatInZone } from '../domain/time';
 import { Button, Callout, CheckIcon, Field, PageHead, Pill, SimBadge } from '../ui/components';
+import { api } from '../data/api';
 
 const KIND_LABEL: Record<ExperienceKind, string> = { work: 'Trabajo', research: 'Investigación', project: 'Proyecto', volunteering: 'Voluntariado' };
 const BASIS_LABEL = { cometa_funded: 'Becaria/o Cometa', university_aid: 'Ayuda financiera universitaria', alumni: 'Alumni' } as const;
@@ -26,9 +27,9 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
   return (
     <form
       className="card stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const r = repo.upsertExperience(ME, { ...exp, endMonth: exp.endMonth || undefined });
+        const r = await api.upsertExperience(ME, { ...exp, endMonth: exp.endMonth || undefined });
         if (!r.ok) return setError(r.error);
         announce('Experiencia guardada en tu trayectoria.');
         onDone();
@@ -79,11 +80,11 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
   const isAdd = change.kind === 'add-experience';
   const proposedExp = isAdd ? (change.proposed as Experience) : undefined;
   const [startMonth, setStartMonth] = useState(proposedExp?.startMonth ?? '');
-  const target = change.targetExperienceId ? s.profiles[0].experiences.find((e) => e.id === change.targetExperienceId) : undefined;
+  const target = change.targetExperienceId ? s.profiles.find((p) => p.personId === ME)?.experiences.find((e) => e.id === change.targetExperienceId) : undefined;
   const animate = variant('taskSettle') !== 'off';
 
-  const decide = (d: 'accepted' | 'rejected') => {
-    const r = repo.decideCvChange(ME, change.id, d, proposedExp ? { ...proposedExp, startMonth } : undefined);
+  const decide = async (d: 'accepted' | 'rejected') => {
+    const r = await api.decideCvChange(ME, change.id, d, proposedExp ? { ...proposedExp, startMonth } : undefined);
     if (!r.ok) return setError(r.error);
     announce(d === 'accepted' ? 'Cambio aceptado.' : 'Cambio rechazado. Se conserva el valor original.');
   };
@@ -193,15 +194,15 @@ export function Trajectory() {
               <Button
                 size="small"
                 disabled={bio === profile.bio}
-                onClick={() => {
-                  repo.updateProfile(ME, { bio });
-                  announce('Bio guardada.');
+                onClick={async () => {
+                  const r = await api.updateProfile(ME, { bio });
+                  announce(r.ok ? 'Bio guardada.' : r.error);
                 }}
               >
                 Guardar bio
               </Button>
               <label className="checkbox-row small">
-                <input type="checkbox" checked={profile.peerVisible.experiences} onChange={(e) => repo.updateProfile(ME, { peerVisible: { ...profile.peerVisible, experiences: e.target.checked } })} />
+                <input type="checkbox" checked={profile.peerVisible.experiences} onChange={(e) => void api.updateProfile(ME, { peerVisible: { ...profile.peerVisible, experiences: e.target.checked } })} />
                 Mostrar mi experiencia a la comunidad
               </label>
             </div>
@@ -323,7 +324,7 @@ export function Trajectory() {
                     setError('');
                     setConfirming(true);
                     await simulateLatency(500);
-                    const r = repo.confirmSnapshot(ME, assignment.id, 'Reporte 2026-2', key.current);
+                    const r = await api.confirmSnapshot(ME, assignment.id, 'Reporte 2026-2', key.current);
                     setConfirming(false);
                     if (!r.ok) return setError(r.error);
                     announce('Confirmaste tu foto del periodo 2026-2.');

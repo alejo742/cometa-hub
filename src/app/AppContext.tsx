@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { initialState, Repository, type AppState } from '../data/repository';
+import { getMode } from '../data/mode';
 import { DEFAULT_MOTION, effectiveVariant, type ExperimentId, type MotionPreferences } from '../motion/experiments';
 
 const STATE_KEY = 'cometa-hub-prototype:synthetic-state:v1';
@@ -117,7 +118,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   persistRef.current = prefs.persistSynthetic;
   useEffect(() => {
     const save = () => {
-      if (persistRef.current) localStorage.setItem(STATE_KEY, JSON.stringify(sanitizeForStorage(repo.getState())));
+      // Connected-mode data is never written to browser storage.
+      if (persistRef.current && getMode() === 'demo') localStorage.setItem(STATE_KEY, JSON.stringify(sanitizeForStorage(repo.getState())));
     };
     save();
     const unsub = repo.subscribe(save);
@@ -138,7 +140,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STATE_KEY);
     localStorage.removeItem(MOTION_KEY);
     localStorage.removeItem(PREFS_KEY);
-    repo.replace(initialState());
+    if (getMode() === 'demo') repo.replace(initialState());
     setMotionState(DEFAULT_MOTION);
     setPrefsState({ persistSynthetic: false, simulateNetworkFailure: false });
     announce('Demo reiniciada con los datos sintéticos originales.');
@@ -175,5 +177,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
 /** Simulated latency for repository calls so loading states are visible. Not tied to animation. */
 export function simulateLatency(ms = 450): Promise<void> {
+  if (getMode() === 'remote') return Promise.resolve(); // real network latency instead
   return new Promise((r) => setTimeout(r, ms));
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { repo, useApp, useAppState } from '../../app/AppContext';
+import { useApp, useAppState } from '../../app/AppContext';
 import { STAFF_REVIEWER } from '../../data/fixtures';
 import { awardSummary, personName } from '../../data/selectors';
 import { formatMoney, parseMajorToMinor, SUPPORTED_CURRENCIES, totalsByCurrency, type CurrencyCode } from '../../domain/money';
 import type { BenefitDefinition, EvidenceRequirement, FieldDefinition, FundingMode } from '../../domain/types';
 import { Button, Callout, Field, PageHead, Pill } from '../../ui/components';
+import { api } from '../../data/api';
 
 const MODE_LABEL: Record<FundingMode, string> = {
   advance_with_evidence: 'Adelanto, luego evidencia',
@@ -33,10 +34,10 @@ function NewBenefitForm() {
   return (
     <form
       className="card stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         setError('');
-        const r = repo.createBenefit({
+        const r = await api.createBenefit({
           code,
           label,
           purpose,
@@ -154,11 +155,11 @@ function AwardTools() {
     <div className="grid-2">
       <form
         className="card stack"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const p = parseMajorToMinor(amount, currency);
           if (!p.ok) return setMsg({ tone: 'error', text: p.error });
-          const r = repo.createAward(personId, benefitId, p.value, periodLabel, 'Asignación explícita creada en el prototipo.');
+          const r = await api.createAward(personId, benefitId, p.value, periodLabel, 'Asignación explícita creada en el prototipo.');
           setMsg(r.ok ? { tone: 'ok', text: 'Asignación creada. No determina elegibilidad de nadie más.' } : { tone: 'error', text: r.error });
           if (r.ok) announce('Asignación creada.');
         }}
@@ -206,13 +207,13 @@ function AwardTools() {
       </form>
       <form
         className="card stack"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const aw = s.awards.find((a) => a.id === payAward);
           if (!aw) return setMsg({ tone: 'error', text: 'Elige una asignación.' });
           const p = parseMajorToMinor(payAmount, aw.amount.currency);
           if (!p.ok) return setMsg({ tone: 'error', text: p.error });
-          const r = repo.recordDisbursement(aw.id, p.value, new Date().toISOString().slice(0, 10), 'Registro manual en el prototipo.');
+          const r = await api.recordDisbursement(aw.id, p.value, new Date().toISOString().slice(0, 10), 'Registro manual en el prototipo.');
           setMsg(r.ok ? { tone: 'ok', text: 'Pago registrado (sintético). Es independiente de aprobar evidencia.' } : { tone: 'error', text: r.error });
         }}
       >

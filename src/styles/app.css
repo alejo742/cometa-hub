@@ -1394,3 +1394,44 @@ table.compact td.num {
 .greeting .accent {
   margin-top: 0.1em;
 }
+
+/* ------------------------------------------------------------ connected mode & sign-in */
+.proto-banner[data-mode='connected'] {
+  background: var(--c-green);
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--s-6) var(--s-4);
+  background: var(--c-paper);
+}
+.auth-card {
+  width: min(100%, 34rem);
+  box-shadow: var(--shadow-offset);
+}
+.auth-wordmark {
+  font-size: 1.6rem;
+}
+.auth-wordmark span {
+  color: var(--c-pink);
+}
+.auth-card .page-title {
+  font-size: clamp(2.2rem, 7vw, 3.2rem);
+}
+.auth-rule {
+  border: 0;
+  border-top: var(--b-small) dashed var(--c-charcoal);
+  margin: var(--s-2) 0;
+}

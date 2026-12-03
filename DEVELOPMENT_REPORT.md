@@ -1,4 +1,4 @@
-# Development report · first local prototype
+# Development report · prototype + connected pilot
 
 Date: 2026-12-03 · Stack: React 19, TypeScript (strict), Vite 7, React Router 7, CSS motion (no motion library), Vitest 4, Playwright (QA only). This stack is provisional and chosen only for a local prototype.
 
@@ -73,6 +73,10 @@ The other requirements are also in place:
 | `npm test`: 34 tests (interval union/intersection/subtraction, buffers, DST spring-forward, cross-midnight, cross-zone intersection, unknown ≠ free, disconnected/stale/partial sources, consent, no-common-time; transitions; double submission; history kept on resubmission; approval ≠ payment; currency-safe totals and parsing; benefit as data; resource versions; CV rejection) | 34/34 pass |
 | `npm run qa`: Playwright with local Chrome. Journeys 1–4 plus the extra states, at 1280×900 (normal motion) and 390×844 (`prefers-reduced-motion: reduce`) | 117/117 pass |
 | `npm audit` | 0 vulnerabilities (after upgrading Vitest to v4) |
+| `npm run db:test`: pgTAP on the local Supabase stack (RLS per role, unlinked and anonymous access, state machine, idempotency, evidence paths, storage folders, currency trigger, approval ≠ payment) | 47/47 pass |
+| `npm run qa` again on the Supabase branch (adds the sign-in screen: validation, demo entry, 390 px overflow) | 122/122 pass |
+| `node qa/remote.mjs`: connected journey on the local stack (unlinked account sees nothing, admin link, private upload, server reference, double click → one revision, reload, profile saved, sign-out, pre-invited staff, signed preview, review) | 25/25 pass |
+| `supabase db lint` on the hosted project | no issues |
 
 The QA script covers:
 
@@ -96,7 +100,7 @@ The QA run found and I fixed three real bugs:
 - **Meeting finder.** Slots are aligned to a 30-minute UTC grid, so a window starting at :15 can be missed. Working windows are fixed per person, with no quiet hours or ranking for time-zone fairness.
 - **Staff screens.** The staff nav highlight is lost on the review detail route. Waiving is available in the repository but exposed only for assignments that have not been reviewed yet.
 - **Bundle size.** The JS bundle is about 500 kB minified (153 kB gzip). There is no code splitting.
-- **Version control.** The folder is not a git repository. Nothing was committed or pushed.
+- **Version control.** Git was initialised; the Supabase work is on the `worktree-supabase-auth` branch. Nothing has been pushed.
 
 ## 4. Three choices for Alejandro to review (in `/motion`)
 
@@ -117,3 +121,38 @@ Make **journey 1 (one receipt request) real for an invited pilot of about 5 memb
 - no extraction: manual entry only, with the extraction interface kept as a seam.
 
 Everything else stays on synthetic data until staff confirm the operating model for that workflow.
+
+## 6. Connected pilot: Supabase + auth (added 2026-12-03)
+
+### What changed
+
+- **Auth.** The app opens on a sign-in screen: email + password, magic link, or "Explorar la demo". A new account sees **nothing** until an admin links it to a person with `admin_link_user` (SQL editor only; not callable from the app). Pre-invited emails link themselves on sign-up. Staff-only accounts go straight to the staff workspace, and member accounts never see the role switch.
+- **Data.** Requests, assignments, transitions, submissions, revisions, reviews, benefits, awards, payments, resources (versions and drafts) and profiles live in Postgres. Every table has RLS: members read their own rows, staff read operational rows, and drafts are staff-only. `anon` has no table access.
+- **State changes go through functions.** `save_draft`, `submit_revision`, `mark_not_applicable`, `confirm_profile_snapshot`, `review_submission`, `staff_transition`, `create_request` and `publish_resource` are `SECURITY DEFINER` functions that:
+  - check who is calling;
+  - mirror the TypeScript state machine;
+  - validate fields, money decimals and required evidence;
+  - lock the assignment row.
+
+  `submit_revision` is idempotent per (assignment, key). The server issues the `CMT-YYYY-####` reference and records policy versions. Self-review is refused unless `app_config.allow_self_review` is on; the seed turns it on for trying both sides.
+- **Evidence files.** Files go to a private `evidence` bucket (10 MB, PDF/JPEG/PNG) under `{person}/{assignment}/{uuid}`, and only when a draft is saved or the request is submitted.
+  - Storage policies allow uploads only into your own folder, against your own assignment. There are no update or delete policies.
+  - The submit function rejects paths outside your folder or objects that don't exist.
+  - Staff previews use 5-minute signed URLs.
+- **One async API.** `src/data/api.ts` keeps the repository's method signatures: demo mode calls the in-memory repository, and connected mode calls Supabase and then re-reads the visible state. Nothing is shown as saved until the server confirms it.
+- **Env fencing.** Vite reads only `env/` and exposes only the URL and publishable key. The root `.env` is still never read.
+- **Hosted project.** The migration and synthetic seed are applied. A signed-out request to the REST API gets `permission denied` for tables and for `admin_link_user`.
+
+### Still simulated in connected mode
+
+- Community, mentoring, meeting proposals and availability: other members are fictional fixtures.
+- CV extraction proposals. Accepting one does save the resulting profile.
+- Reminder previews.
+
+### Known limits
+
+- Supabase keeps the auth session in `localStorage`, which the magic-link flow needs. App data is never written to browser storage in connected mode.
+- If a submit fails after a file has uploaded, the uploaded object stays without a revision pointing to it. A cleanup job is not built.
+- Benefit/award/payment and resource-draft writes are direct table writes under staff-only RLS rather than functions. They are validated by the client and by DB constraints, including the currency-match trigger.
+- The hosted project's auth URL settings (Site URL, redirect URLs) and email confirmation are dashboard settings. They were not changed from here.
+- No audit log beyond assignment transitions and review records.

@@ -1,26 +1,77 @@
-# Cometa Hub · local prototype
+# Cometa Hub · prototype
 
 A reviewable prototype of a personal space for the Cometa community. Members see what needs attention, keep their trajectory current and find people to talk to. Staff get a review workspace. The interface is in Spanish.
 
-**Synthetic data only.** Nothing is uploaded, sent, booked or paid. The proposed product details are a prototype for review, not approved Cometa policy. The prototype is not deployed.
+It runs in two modes:
+
+- **Demo** (no account): everything is synthetic and in memory. Nothing is uploaded, sent, booked or paid.
+- **Connected pilot** (signed in): requests, submissions, reviews, benefits, resources and trajectory are stored in Supabase behind Row Level Security, and evidence files go to a private bucket. Community, mentoring and meetings stay simulated.
+
+All seeded people, amounts and documents are fictional. The proposed product details are a prototype for review, not approved Cometa policy.
 
 ## Run
 
 ```bash
 npm install
-npm run build && npm run preview   # stable preview: http://127.0.0.1:4173
-# or, while editing:
-npm run dev                        # http://127.0.0.1:5173
+cp env/.env.example env/.env.local   # then fill in the project URL and publishable key (or leave empty for demo only)
+npm run dev                          # http://127.0.0.1:5173
+# or a production build:
+npm run build && npm run preview     # http://127.0.0.1:4173
 ```
 
-Both servers bind to `127.0.0.1` only. The existing `.env` is never read by the app: Vite exposes only variables prefixed `COMETA_PROTOTYPE_PUBLIC_`, and none exist.
+Vite reads environment files **only from `env/`** and exposes only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Both are public by design. The root `.env` is never read. Never put a secret or service-role key in `env/`.
+
+## Supabase
+
+| Path | What |
+| --- | --- |
+| `supabase/migrations/` | Schema, RLS policies, the state-machine functions and the private `evidence` bucket |
+| `supabase/seed.sql` | Synthetic data, generated from `src/data/fixtures.ts` by `npm run seed:gen` |
+| `supabase/tests/database/` | pgTAP tests for RLS, the functions and storage (`npm run db:test`) |
+| `supabase/config.toml` | Local stack on ports 55420–55429, so it can run beside other projects |
+
+### Local stack
+
+```bash
+supabase start          # Docker; applies migrations + seed
+npm run db:test         # 47 pgTAP checks
+supabase db reset       # back to the seed
+```
+
+### Hosted project
+
+```bash
+supabase link --project-ref <ref>
+supabase db push --include-seed   # first time; later just `supabase db push`
+```
+
+### Accounts
+
+Anyone can create an account, but a new account sees **nothing** until an admin links it to a person. Run this in the SQL editor (it cannot be called from the app):
+
+```sql
+-- link an existing account, or pre-invite an email (it links itself on sign-up)
+select public.admin_link_user('someone@example.com', 'p-valeria', false);
+-- true as the third argument also grants the staff role
+select public.admin_link_user('reviewer@example.com', 'p-carmen', true);
+```
+
+The seed sets `allow_self_review = true` so one person can try both sides. Turn it off for a real pilot:
+
+```sql
+update public.app_config set value = 'false' where key = 'allow_self_review';
+```
+
+In the dashboard under **Authentication → URL Configuration**, set the Site URL and redirect URLs to where the app runs (for example `http://127.0.0.1:5173`), or magic links will open the wrong address.
 
 ## Checks
 
 ```bash
 npm run typecheck   # TypeScript, strict
 npm test            # Vitest: meeting intervals, request transitions, idempotency, money
-npm run qa          # Playwright + local Chrome: four journeys at 1280px and 390px (needs the preview running)
+npm run db:test     # pgTAP against the local stack
+npm run qa          # Playwright + local Chrome: demo journeys at 1280px and 390px (needs a preview running; QA_BASE overrides the URL)
+node qa/remote.mjs  # connected journey against the LOCAL stack only (see the header of the file)
 ```
 
 QA screenshots are written to `qa-screenshots/`, which git ignores.
@@ -30,18 +81,20 @@ QA screenshots are written to `qa-screenshots/`, which git ignores.
 | Path | What |
 | --- | --- |
 | `src/domain/` | Pure typed logic: `meetings.ts` (free/busy intervals), `money.ts`, `requests.ts` (state machine), `extraction.ts` (mock), `time.ts` (IANA zones) |
-| `src/data/` | Synthetic `fixtures.ts`, the in-memory `repository.ts` and its `selectors.ts` |
+| `src/data/` | Synthetic `fixtures.ts`, the in-memory `repository.ts`, `api.ts` (one async facade: demo or Supabase), `remote.ts` (row mapping) |
+| `src/app/Session.tsx` | Sign-in, "not linked" screen, demo choice |
+| `src/lib/` | Supabase client and generated database types |
 | `src/motion/experiments.ts` | Motion manifest: experiments, variants and review states |
 | `src/styles/tokens.css` | Design and motion tokens. Provenance is in `src/design/BRAND_PROVENANCE.md` |
 | `src/pages/` | Member pages, `staff/` workspace, `MotionLab.tsx`, `Settings.tsx` |
-| `qa/` | Browser journey script and synthetic test files |
+| `qa/` | Browser journey scripts and synthetic test files |
 
 ## Routes
 
-Member: `/` Mi espacio · `/gestiones` · `/trayectoria` · `/comunidad` · `/comunidad/reunion` · `/recursos`
-Staff: `/staff` · `/staff/solicitudes` · `/staff/beneficios` · `/staff/recursos`
-Both: `/motion` (motion lab) · `/ajustes`
+- **Member:** `/` Mi espacio · `/gestiones` · `/trayectoria` · `/comunidad` · `/comunidad/reunion` · `/recursos`
+- **Staff:** `/staff` · `/staff/solicitudes` · `/staff/beneficios` · `/staff/recursos`
+- **Both:** `/motion` (motion lab) · `/ajustes`
 
-The **Miembro / Staff** switch in the yellow banner is a prototype control. It changes the view only and provides no access control.
+In demo mode the **Miembro / Staff** switch is a view control only. In connected mode it appears only for accounts with the staff role, and the database enforces access whatever the UI shows.
 
 See `DEVELOPMENT_REPORT.md` for what is simulated, the known limitations and the open review choices.

@@ -24,8 +24,16 @@ import type {
   Submission,
 } from '../domain/types';
 
-export const ME = 'p-valeria';
-export const STAFF_REVIEWER = 'p-carmen';
+// Who is acting. Demo mode uses the synthetic member and reviewer; connected mode sets both to the
+// person linked to the signed-in account. ES module bindings are live, so importers see updates.
+export const DEMO_ME = 'p-valeria';
+export const DEMO_REVIEWER = 'p-carmen';
+export let ME: string = DEMO_ME;
+export let STAFF_REVIEWER: string = DEMO_REVIEWER;
+export function setIdentity(me: string, reviewer: string) {
+  ME = me;
+  STAFF_REVIEWER = reviewer;
+}
 
 /** Local wall time → instant. `date` is YYYY-MM-DD, `time` is HH:MM. */
 export function at(date: string, time: string, tz: string): number {

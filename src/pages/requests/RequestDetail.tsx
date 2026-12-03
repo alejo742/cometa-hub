@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { repo, simulateLatency, useApp, useAppState } from '../../app/AppContext';
+import { simulateLatency, useApp, useAppState } from '../../app/AppContext';
 import { ME } from '../../data/fixtures';
 import { newId } from '../../data/repository';
 import { latestRevision } from '../../data/selectors';
@@ -11,6 +11,7 @@ import { SubmissionConfirmation } from '../../ui/Celebration';
 import { Button, ButtonLink, Callout, EmptyState, Field, PageHead, Pill, StatePill } from '../../ui/components';
 import { EvidenceForm } from './EvidenceForm';
 import { History } from './History';
+import { api } from '../../data/api';
 
 export function RequestDetail() {
   const { assignmentId = '' } = useParams();
@@ -190,7 +191,7 @@ function ResponseForm({ assignmentId, capacity, onSubmitted }: { assignmentId: s
             if (!choice) return setError('Elige sí o no.');
             setBusy(true);
             await simulateLatency(400);
-            const r = repo.submit({ assignmentId, idempotencyKey: key.current, actor: ME, values: {}, evidence: [], response: choice });
+            const r = await api.submit({ assignmentId, idempotencyKey: key.current, actor: ME, values: {}, evidence: [], response: choice });
             setBusy(false);
             if (!r.ok) return setError(r.error);
             onSubmitted(r.value.revision, r.value.replayed);
@@ -268,13 +269,13 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
               await simulateLatency(400);
               setBusy(false);
               if (mode === 'na') {
-                const r = repo.memberTransition(assignmentId, 'mark_not_applicable', ME, basis);
+                const r = await api.memberTransition(assignmentId, 'mark_not_applicable', ME, basis);
                 if (!r.ok) return setError(r.error);
                 announce('Marcado como «No aplica».');
                 return;
               }
               if (!done) return setError('Marca la casilla cuando hayas completado el formulario externo.');
-              const r = repo.submit({ assignmentId, idempotencyKey: key.current, actor: ME, values: { confirmation: { value: 'done' } }, evidence: [] });
+              const r = await api.submit({ assignmentId, idempotencyKey: key.current, actor: ME, values: { confirmation: { value: 'done' } }, evidence: [] });
               if (!r.ok) return setError(r.error);
               onSubmitted(r.value.revision, r.value.replayed);
             }}

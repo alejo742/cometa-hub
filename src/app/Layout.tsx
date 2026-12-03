@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp, type Role } from './AppContext';
+import { useSession } from './Session';
+import { backendConfigured } from '../lib/supabase';
+import { EmptyState } from '../ui/components';
 
 const MEMBER_NAV = [
   { to: '/', label: 'Mi espacio', end: true },
@@ -53,6 +56,10 @@ function Nav({ items }: { items: { to: string; label: string; end?: boolean }[] 
 
 export function Layout() {
   const { role, setRole, variant, announce } = useApp();
+  const session = useSession();
+  const connected = session.state.kind === 'ready';
+  const canStaff = !connected || (session.state.kind === 'ready' && session.state.isStaff);
+  const staffOnly = session.state.kind === 'ready' && session.state.staffOnly;
   const location = useLocation();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
@@ -83,12 +90,33 @@ export function Layout() {
       <a href="#main" className="skip-link">
         Saltar al contenido
       </a>
-      <div className="proto-banner">
-        <p>
-          <strong>Prototipo local</strong> · datos sintéticos · nada se envía, sube ni agenda de verdad.
-        </p>
+      <div className="proto-banner" data-mode={connected ? 'connected' : 'demo'}>
+        {connected && session.state.kind === 'ready' ? (
+          <p>
+            <strong>Piloto conectado</strong> · tus gestiones, trayectoria y recursos se guardan en el servidor. Comunidad y reuniones siguen simuladas.{' '}
+            <span className="small">
+              {session.state.email} ·{' '}
+              <button type="button" className="link-button" onClick={() => void session.signOut()}>
+                Cerrar sesión
+              </button>
+            </span>
+          </p>
+        ) : (
+          <p>
+            <strong>Demo</strong> · datos sintéticos · nada se envía, sube ni agenda de verdad.
+            {backendConfigured && (
+              <>
+                {' '}
+                <button type="button" className="link-button" onClick={session.leaveDemo}>
+                  Iniciar sesión
+                </button>
+              </>
+            )}
+          </p>
+        )}
+        {canStaff && !staffOnly && (
         <div className="role-switch">
-          <span className="small">Control de prototipo (no es seguridad):</span>
+          <span className="small">{connected ? 'Tienes rol de equipo:' : 'Control de prototipo (no es seguridad):'}</span>
           <fieldset>
             <legend>Ver como</legend>
             {(['member', 'staff'] as Role[]).map((r) => (
@@ -99,6 +127,7 @@ export function Layout() {
             ))}
           </fieldset>
         </div>
+        )}
       </div>
       <header className="site-header">
         <div className="header-row">
@@ -118,7 +147,7 @@ export function Layout() {
         </div>
         <Nav items={role === 'staff' ? STAFF_NAV : MEMBER_NAV} />
       </header>
-      {role === 'member' && isStaffPath && (
+      {!connected && role === 'member' && isStaffPath && (
         <div className="page" style={{ paddingBottom: 0 }}>
           <div className="callout" data-tone="warn">
             Estás viendo una pantalla de staff con la vista de miembro. En producción, el servidor bloquearía este acceso.
@@ -128,7 +157,15 @@ export function Layout() {
       <main id="main" ref={mainRef}>
         <div key={location.pathname} className={isStaffPath ? 'staff' : undefined}>
           <div className="page" data-reveal={reveal}>
-            <Outlet />
+            {staffOnly && !isStaffPath && !['/motion', '/ajustes'].includes(location.pathname) ? (
+              <Navigate to="/staff" replace />
+            ) : connected && !canStaff && isStaffPath ? (
+              <EmptyState title="Esta sección es solo para el equipo">
+                <Link to="/">Ir a Mi espacio</Link>
+              </EmptyState>
+            ) : (
+              <Outlet />
+            )}
           </div>
         </div>
       </main>

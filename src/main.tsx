@@ -11,6 +11,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import { AppProvider } from './app/AppContext';
 import { Layout } from './app/Layout';
+import { AuthGate, SessionProvider } from './app/Session';
 import { Home } from './pages/Home';
 import { RequestsList } from './pages/requests/RequestsList';
 import { RequestDetail } from './pages/requests/RequestDetail';
@@ -69,7 +70,11 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProvider>
-      <RouterProvider router={router} />
+      <SessionProvider>
+        <AuthGate>
+          <RouterProvider router={router} />
+        </AuthGate>
+      </SessionProvider>
     </AppProvider>
   </StrictMode>,
 );
