@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp, type Role } from './AppContext';
 import { useSession } from './Session';
 import { backendConfigured } from '../lib/supabase';
@@ -14,13 +14,22 @@ const MEMBER_NAV = [
 ];
 
 const STAFF_NAV = [
-  { to: '/staff', label: 'Revisión', end: true },
+  { to: '/staff', label: 'Revisión', end: true, also: ['/staff/revision/'] },
   { to: '/staff/solicitudes', label: 'Solicitudes' },
   { to: '/staff/beneficios', label: 'Beneficios' },
   { to: '/staff/recursos', label: 'Recursos' },
 ];
 
-function Nav({ items }: { items: { to: string; label: string; end?: boolean }[] }) {
+type NavItem = { to: string; label: string; end?: boolean; also?: string[] };
+
+/** Active when on the item's route, a child route (unless `end`), or one of its `also` prefixes. */
+export function isNavActive(item: NavItem, pathname: string): boolean {
+  if (pathname === item.to) return true;
+  if (item.also?.some((p) => pathname.startsWith(p))) return true;
+  return !item.end && pathname.startsWith(item.to.endsWith('/') ? item.to : `${item.to}/`);
+}
+
+function Nav({ items }: { items: NavItem[] }) {
   const { variant } = useApp();
   const v = variant('navigation');
   const list = useRef<HTMLUListElement>(null);
@@ -44,9 +53,13 @@ function Nav({ items }: { items: { to: string; label: string; end?: boolean }[] 
         {indicator && box && <li aria-hidden="true" className="nav-indicator" data-variant={v} style={{ width: box.w, transform: `translateX(${box.x}px)` }} />}
         {items.map((i) => (
           <li key={i.to}>
-            <NavLink to={i.to} end={i.end} className={!indicator ? 'nav-static' : undefined}>
+            <Link
+              to={i.to}
+              aria-current={isNavActive(i, location.pathname) ? 'page' : undefined}
+              className={!indicator ? 'nav-static' : undefined}
+            >
               {i.label}
-            </NavLink>
+            </Link>
           </li>
         ))}
       </ul>
@@ -131,11 +144,12 @@ export function Layout() {
       </div>
       <header className="site-header">
         <div className="header-row">
-          <Link to={role === 'staff' ? '/staff' : '/'} className="wordmark" aria-label="Cometa Hub, inicio. Marca provisional.">
+          <Link to={role === 'staff' ? '/staff' : '/'} className="wordmark">
             <span className="wordmark-text">
               cometa<span>·</span>hub
             </span>
             <span className="wordmark-tag">marca provisional</span>
+            <span className="sr-only">, ir al inicio</span>
           </Link>
           <div className="header-tools">
             <Link to="/motion">

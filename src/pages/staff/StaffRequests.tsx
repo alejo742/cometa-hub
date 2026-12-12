@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useApp, useAppState } from '../../app/AppContext';
-import { at } from '../../data/fixtures';
-import { STATE_LABEL } from '../../domain/requests';
+import { at, STAFF_REVIEWER } from '../../data/fixtures';
+import { isAwaitingMember, STATE_LABEL } from '../../domain/requests';
+import { formatDateInZone } from '../../domain/time';
 import type { AssignmentState, RequestKind } from '../../domain/types';
 import { Button, Callout, Field, PageHead, Pill } from '../../ui/components';
 import { api } from '../../data/api';
@@ -44,7 +45,7 @@ export function StaffRequests() {
     <div className="stack-lg">
       <PageHead eyebrow="Staff · solicitudes" title="Configurar solicitudes" lede="Cada solicitud define a quién se asigna, qué se pide, cómo se completa y qué recursos acompañan." />
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
         <table className="compact">
           <caption className="sr-only">Solicitudes existentes</caption>
           <thead>
@@ -78,7 +79,7 @@ export function StaffRequests() {
                       <button className="btn btn-ghost btn-small" onClick={async () => {
                           const r = await api.detachResource(d.id, rid);
                           announce(r.ok ? 'Recurso desvinculado.' : r.error);
-                        }} aria-label="Desvincular recurso">
+                        }} aria-label={`quitar «${s.resources.find((r) => r.id === rid)?.versions.at(-1)?.title ?? 'recurso'}» de esta solicitud`}>
                         quitar
                       </button>
                     </div>
@@ -98,6 +99,8 @@ export function StaffRequests() {
           </tbody>
         </table>
       </div>
+
+      <OpenAssignments />
 
       <form
         className="card stack"
@@ -220,5 +223,105 @@ export function StaffRequests() {
         </div>
       </form>
     </div>
+  );
+}
+
+/**
+ * Assignments still waiting on the member. Staff can exonerate one with a stated reason;
+ * the history is kept and the person sees «Exonerado» instead of a pending task.
+ */
+function OpenAssignments() {
+  const s = useAppState();
+  const { announce } = useApp();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const open = s.assignments.filter((a) => isAwaitingMember(a.state));
+
+  return (
+    <section className="stack" aria-labelledby="open-assignments">
+      <h2 id="open-assignments" className="section-title">
+        Asignaciones abiertas
+      </h2>
+      {open.length === 0 ? (
+        <p className="muted">No hay asignaciones esperando a un miembro.</p>
+      ) : (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
+          <table className="compact">
+            <caption className="sr-only">Asignaciones que esperan respuesta del miembro</caption>
+            <thead>
+              <tr>
+                <th scope="col">Persona</th>
+                <th scope="col">Solicitud</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Vence</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              {open.map((a) => {
+                const person = s.people.find((p) => p.id === a.personId);
+                const def = s.requestDefinitions.find((d) => d.id === a.requestId);
+                const editing = openId === a.id;
+                return (
+                  <tr key={a.id}>
+                    <td>{person?.preferredName ?? a.personId}</td>
+                    <td>{def?.title ?? a.requestId}</td>
+                    <td>
+                      <Pill tone="neutral">{STATE_LABEL[a.state]}</Pill>
+                    </td>
+                    <td>{formatDateInZone(a.dueAt, a.timeZone)}</td>
+                    <td>
+                      {!editing ? (
+                        <Button
+                          size="small"
+                          onClick={() => {
+                            setOpenId(a.id);
+                            setReason('');
+                            setError('');
+                          }}
+                          aria-label={`Exonerar a ${person?.preferredName ?? a.personId} de «${def?.title ?? ''}»`}
+                        >
+                          Exonerar
+                        </Button>
+                      ) : (
+                        <form
+                          className="stack"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (busy) return;
+                            setBusy(true);
+                            setError('');
+                            const r = await api.staffTransition(a.id, 'waive', STAFF_REVIEWER, reason);
+                            setBusy(false);
+                            if (!r.ok) return setError(r.error);
+                            setOpenId(null);
+                            announce(`${person?.preferredName ?? 'La persona'} quedó exonerada. El historial se conserva.`);
+                          }}
+                        >
+                          <Field id={`waive-${a.id}`} label="Motivo (lo verá la persona)">
+                            <input id={`waive-${a.id}`} className="input" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+                          </Field>
+                          {error && <Callout tone="error">{error}</Callout>}
+                          <div className="row">
+                            <Button size="small" kind="primary" type="submit" loading={busy} disabled={busy}>
+                              Confirmar exoneración
+                            </Button>
+                            <Button size="small" type="button" onClick={() => setOpenId(null)}>
+                              Volver
+                            </Button>
+                          </div>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

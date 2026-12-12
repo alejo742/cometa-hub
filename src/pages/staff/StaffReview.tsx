@@ -27,7 +27,7 @@ export function StaffQueue() {
       {queue.length === 0 ? (
         <EmptyState title="Nada por revisar">Cuando alguien envíe algo, aparecerá aquí.</EmptyState>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
           <table className="compact">
             <caption className="sr-only">Envíos en espera de revisión</caption>
             <thead>
@@ -90,7 +90,7 @@ export function StaffQueue() {
           Esperando a miembros
         </h2>
         <p className="small muted">Antes de recordar, revisamos el estado actual. Los recordatorios son una vista previa: no se envía nada.</p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
           <table className="compact">
             <thead>
               <tr>
@@ -212,7 +212,7 @@ export function StaffReviewDetail() {
           </div>
 
           <div className="stack">
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
               <table className="compact">
                 <caption className="sr-only">Datos declarados</caption>
                 <thead>

@@ -141,6 +141,8 @@ async function run(name, viewport, reducedMotion) {
     await setRole(page, 'Staff');
     await page.locator('tr', { hasText: 'Valeria' }).getByRole('link', { name: 'Revisar' }).click();
     await page.waitForSelector('text=Decisión');
+    check(P('staff nav keeps «Revisión» active on the review detail'),
+      (await page.locator('nav[aria-label="Principal"] a', { hasText: 'Revisión' }).getAttribute('aria-current')) === 'page');
     await page.locator('#msg').fill('La fecha del recibo no coincide con la que escribiste. ¿Puedes revisarla?');
     await page.getByLabel('Nota sobre Fecha').fill('Revisa la fecha impresa');
     await page.getByLabel('Ver cómo lo recibirá la persona').check();
@@ -340,6 +342,22 @@ async function run(name, viewport, reducedMotion) {
     await page.locator('select[id^=sample-]').first().selectOption('sample-sin-total');
     await page.getByRole('button', { name: 'Usar ejemplo' }).first().click();
     check(P('missing total not invented'), (await page.locator('#f-total').inputValue()) === '' && (await visible(page, 'no lo inventamos')));
+  });
+
+  // Staff exonerate (waive) an open assignment with a reason; history is kept
+  await soft(P('waive open assignment'), async () => {
+    await setRole(page, 'Staff');
+    await nav(page, '/staff/solicitudes');
+    const row = page.locator('section[aria-labelledby="open-assignments"] tr', { hasText: 'Diego' }).first();
+    await row.getByRole('button', { name: /Exonerar a Diego/ }).click();
+    await row.getByRole('button', { name: 'Confirmar exoneración' }).click();
+    check(P('waive without reason is refused'), await visible(page, 'Indica el motivo'));
+    await row.getByLabel(/Motivo/).fill('Actualización recibida por otro canal (sintético).');
+    await row.getByRole('button', { name: 'Confirmar exoneración' }).click();
+    check(P('waived assignment leaves the open list'),
+      await page.locator('section[aria-labelledby="open-assignments"] tr', { hasText: 'Diego' }).waitFor({ state: 'detached', timeout: 3000 }).then(() => true).catch(() => false));
+    check(P('waive is announced'), await visible(page, 'quedó exonerada'));
+    await setRole(page, 'Miembro');
   });
 
   // Motion lab preferences persist locally

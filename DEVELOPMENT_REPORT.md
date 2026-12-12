@@ -70,11 +70,14 @@ The other requirements are also in place:
 | --- | --- |
 | `npm run typecheck` (strict TS) | pass |
 | `npm run build` | pass |
-| `npm test`: 34 tests (interval union/intersection/subtraction, buffers, DST spring-forward, cross-midnight, cross-zone intersection, unknown ≠ free, disconnected/stale/partial sources, consent, no-common-time; transitions; double submission; history kept on resubmission; approval ≠ payment; currency-safe totals and parsing; benefit as data; resource versions; CV rejection) | 34/34 pass |
+| `npm test`: 34 tests (interval union/intersection/subtraction, buffers, DST spring-forward, cross-midnight, cross-zone intersection, unknown ≠ free, disconnected/stale/partial sources, consent, no-common-time; transitions; double submission; history kept on resubmission; approval ≠ payment; currency-safe totals and parsing; benefit as data; resource versions; CV rejection) | 34/34 pass (36/36 after 2026-12-11) |
 | `npm run qa`: Playwright with local Chrome. Journeys 1–4 plus the extra states, at 1280×900 (normal motion) and 390×844 (`prefers-reduced-motion: reduce`) | 117/117 pass |
 | `npm audit` | 0 vulnerabilities (after upgrading Vitest to v4) |
 | `npm run db:test`: pgTAP on the local Supabase stack (RLS per role, unlinked and anonymous access, state machine, idempotency, evidence paths, storage folders, currency trigger, approval ≠ payment) | 47/47 pass |
 | `npm run qa` again on the Supabase branch (adds the sign-in screen: validation, demo entry, 390 px overflow) | 122/122 pass |
+| 2026-12-11, demo build: `npm test` | 36/36 pass (adds off-grid meeting slots) |
+| 2026-12-11, demo build: `npm run qa` (adds the staff nav highlight and the waive flow) | 125/125 pass |
+| 2026-12-11, demo build: `npm run qa:a11y`: axe-core WCAG 2.1 A/AA on 13 routes at 1280 px and 390 px, plus a keyboard-only receipt journey | 38/38 pass |
 | `node qa/remote.mjs`: connected journey on the local stack (unlinked account sees nothing, admin link, private upload, server reference, double click → one revision, reload, profile saved, sign-out, pre-invited staff, signed preview, review) | 25/25 pass |
 | `supabase db lint` on the hosted project | no issues |
 
@@ -94,13 +97,22 @@ The QA run found and I fixed three real bugs:
 
 ### Unresolved and limits
 
-- **Accessibility testing.** Keyboard testing covered the skip link, focus visibility and native controls. I did not do a complete keyboard-only pass of every journey, a screen-reader pass or a contrast audit. Touch was checked only as layout at 390 px, not on a device.
+Updated 2026-12-11. Fixed since the first report:
+
+- **Meeting finder grid.** A common window that starts off the 30-minute grid (for example at :15, or after a buffer) now offers its own start as a slot, then grid-aligned starts. There are tests for both.
+- **Staff nav.** «Revisión» stays highlighted on the review detail route.
+- **Waiving.** Staff can exonerate any assignment still waiting on the member from «Asignaciones abiertas» in Solicitudes. A reason is required, the person sees it, and the history is kept.
+- **Bundle.** Routes are code-split. The main chunk went from about 500 kB to 404 kB (128 kB gzip). Each page loads on its first visit.
+- **Automated accessibility.** axe-core found no contrast failures. It found accessible names that did not contain the visible text (wordmark, home community card, «quitar» buttons) and staff tables that scrolled on mobile but could not be focused. All are fixed. A keyboard-only receipt submission now passes from the skip link to the announced reference. «Usar ejemplo» with nothing chosen now explains what to do instead of doing nothing.
+
+Still open:
+
+- **Accessibility.** The checks are automated. Nobody has done a screen-reader pass (VoiceOver/NVDA) or tested on a touch device. The native file picker and `<select>` popups are the browser's own widgets and were not driven by keyboard in the script.
 - **Data does not survive a reload by default.** State lives in memory. An opt-in setting in Ajustes persists *synthetic* state (local file names are scrubbed). Motion preferences persist. A reset control is available.
-- **File previews.** Local file previews exist only in the current tab. Staff can preview a local file only in the same tab session. Originals are never stored, so the claim that "originals are kept with each revision" holds as metadata only in this prototype.
-- **Meeting finder.** Slots are aligned to a 30-minute UTC grid, so a window starting at :15 can be missed. Working windows are fixed per person, with no quiet hours or ranking for time-zone fairness.
-- **Staff screens.** The staff nav highlight is lost on the review detail route. Waiving is available in the repository but exposed only for assignments that have not been reviewed yet.
-- **Bundle size.** The JS bundle is about 500 kB minified (153 kB gzip). There is no code splitting.
-- **Version control.** Git was initialised; the Supabase work is on the `worktree-supabase-auth` branch. Nothing has been pushed.
+- **File previews.** Local file previews exist only in the current tab. In demo mode originals are never stored, so "originals are kept with each revision" holds as metadata only.
+- **Meeting finder.** Working windows are fixed per person. There are no quiet hours and no ranking for time-zone fairness.
+- **Bundle.** Most of the remaining main chunk is React and `@supabase/supabase-js`. Loading the Supabase client only in connected mode would shrink demo mode further, but it touches the session and API layers, so it was left for a pass that can rerun the connected QA.
+- **Brand.** Licensing for the «Wosker» font is unconfirmed (Anton stands in), and there are no official logo assets.
 
 ## 4. Three choices for Alejandro to review (in `/motion`)
 

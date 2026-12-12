@@ -249,7 +249,7 @@ export function StaffBenefits() {
     <div className="stack-lg">
       <PageHead eyebrow="Staff · beneficios" title="Beneficios y evidencia" lede="Categorías configurables, asignaciones explícitas por persona y pagos registrados por separado. Montos sintéticos." />
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
         <table className="compact">
           <caption className="sr-only">Categorías de beneficio</caption>
           <thead>
@@ -285,7 +285,7 @@ export function StaffBenefits() {
         <p className="small muted">
           Total asignado por moneda (nunca sumamos monedas distintas): {awardTotals.map((m) => formatMoney(m)).join(' · ')}. «Por documentar» compara adelantos registrados con evidencia aprobada; no es un saldo bancario.
         </p>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
           <table className="compact">
             <thead>
               <tr>

@@ -71,6 +71,7 @@ npm run typecheck   # TypeScript, strict
 npm test            # Vitest: meeting intervals, request transitions, idempotency, money
 npm run db:test     # pgTAP against the local stack
 npm run qa          # Playwright + local Chrome: demo journeys at 1280px and 390px (needs a preview running; QA_BASE overrides the URL)
+npm run qa:a11y     # axe-core WCAG 2.1 A/AA on every route at both widths, plus a keyboard-only receipt journey
 node qa/remote.mjs  # connected journey against the LOCAL stack only (see the header of the file)
 ```
 

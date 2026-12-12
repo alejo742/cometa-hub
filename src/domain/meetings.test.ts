@@ -175,4 +175,21 @@ describe('findCommonSlots', () => {
     const b = person({ personId: 'b', manualFree: [{ start: at('2026-12-07T19:00:00Z'), end: at('2026-12-07T19:20:00Z') }] });
     expect(findCommonSlots([a, b], opts).kind).toBe('no-common-time');
   });
+
+  it('keeps a common window that starts off the 30-minute grid', () => {
+    // 19:15–19:50 UTC fits a 30-minute meeting only at 19:15; the grid alone would miss it.
+    const a = person({ personId: 'a', sources: [src('a', [])] });
+    const b = person({ personId: 'b', manualFree: [{ start: at('2026-12-07T19:15:00Z'), end: at('2026-12-07T19:50:00Z') }] });
+    const r = findCommonSlots([a, b], opts);
+    expect(r.kind).toBe('slots');
+    if (r.kind === 'slots') expect(r.slots.map((x) => new Date(x.start).toISOString())).toEqual(['2026-12-07T19:15:00.000Z']);
+  });
+
+  it('offers the off-grid window start and then grid-aligned starts', () => {
+    const a = person({ personId: 'a', sources: [src('a', [])] });
+    const b = person({ personId: 'b', manualFree: [{ start: at('2026-12-07T19:15:00Z'), end: at('2026-12-07T20:30:00Z') }] });
+    const r = findCommonSlots([a, b], opts);
+    if (r.kind !== 'slots') throw new Error(r.kind);
+    expect(r.slots.map((x) => new Date(x.start).toISOString().slice(11, 16))).toEqual(['19:15', '19:30', '20:00']);
+  });
 });

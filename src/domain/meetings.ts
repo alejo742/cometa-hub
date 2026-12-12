@@ -275,7 +275,13 @@ export function findCommonSlots(participants: readonly ParticipantAvailability[]
   const maxSlots = opts.maxSlots ?? 12;
   const slots: Slot[] = [];
   for (const w of windows) {
-    // Align candidate starts to the step grid (in UTC) so slots look tidy across zones.
+    // The window's own start is always a candidate, so a window opening at :15 (or
+    // shortened by a buffer) is never missed. Later candidates follow the UTC step grid
+    // so slots look tidy across zones.
+    if (w.start % step !== 0 && w.start + duration <= w.end) {
+      slots.push({ start: w.start, end: w.start + duration, confidence: 'known' });
+      if (slots.length >= maxSlots) break;
+    }
     let start = Math.ceil(w.start / step) * step;
     while (start + duration <= w.end && slots.length < maxSlots) {
       slots.push({ start, end: start + duration, confidence: 'known' });
@@ -287,7 +293,7 @@ export function findCommonSlots(participants: readonly ParticipantAvailability[]
     return {
       kind: 'no-common-time',
       participants: reports,
-      suggestions: ['Las ventanas comunes no calzan con la grilla de 30 minutos; prueba otra duración.'],
+      suggestions: ['Las ventanas comunes son más cortas que la duración elegida; prueba una duración menor.'],
     };
   }
   return { kind: 'slots', slots, commonWindows: windows, participants: reports };

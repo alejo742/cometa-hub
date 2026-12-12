@@ -17,7 +17,7 @@ export function StaffResourcesList() {
           Nuevo recurso
         </Link>
       </PageHead>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
         <table className="compact">
           <caption className="sr-only">Recursos</caption>
           <thead>

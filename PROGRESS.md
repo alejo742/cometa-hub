@@ -1,6 +1,6 @@
 # Progress
 
-_Prototype + connected pilot. Last updated 2026-12-03._
+_Prototype + connected pilot. Last updated 2026-12-11._
 
 ## Done
 - Project started empty except `.env`, which is preserved and was never read.
@@ -22,8 +22,17 @@ _Prototype + connected pilot. Last updated 2026-12-03._
 - Supabase checks: 47/47 pgTAP, 122/122 demo QA, 25/25 connected QA (local stack), lint clean.
 - Migration and synthetic seed applied to the hosted project.
 
+- 2026-12-11: merged the Supabase branch into `master` and pushed it to GitHub (`origin/master`). Removed the stale worktree.
+- 2026-12-11 (`fix/open-items`):
+  - meeting slots that start off the grid;
+  - staff nav highlight on the review detail;
+  - waiving from «Asignaciones abiertas»;
+  - route code-splitting;
+  - axe-core and keyboard QA (`npm run qa:a11y`) and the accessibility fixes it found.
+  - Checks: 36/36 unit, 125/125 journey QA, 38/38 a11y QA.
+
 ## Now
-- Alejandro: link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);` in the SQL editor), set the auth Site URL and redirect URLs, and decide whether to push to GitHub.
+- Alejandro: link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);` in the SQL editor), then set the auth Site URL and redirect URLs in the Supabase dashboard.
 - Waiting for review of the motion and design choices (see DEVELOPMENT_REPORT §4).
 
 ## Blockers
@@ -31,5 +40,4 @@ _Prototype + connected pilot. Last updated 2026-12-03._
 - Open items:
   - "Wosker" font licensing (Anton stands in).
   - Official logo assets.
-  - A full screen-reader pass.
-  - Pushing to the public GitHub repo, which waits for confirmation.
+  - A real screen-reader pass and testing on a touch device; the automated axe and keyboard checks pass.
