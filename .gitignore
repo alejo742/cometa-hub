@@ -9,3 +9,4 @@ qa-screenshots
 supabase/.temp
 !env/.env.example
 dist-local
+.claude/
