@@ -12,7 +12,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "qa": "node qa/journeys.mjs",
     "seed:gen": "tsx scripts/gen-seed.ts",
-    "db:test": "supabase test db"
+    "db:test": "supabase test db",
+    "qa:a11y": "node qa/a11y.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^5.1.0",
@@ -24,6 +25,7 @@
     "react-router-dom": "^7.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",

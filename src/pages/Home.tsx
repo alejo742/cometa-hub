@@ -144,7 +144,7 @@ export function Home() {
             )}
           </section>
 
-          <Link to={communityItem.link} className="card pink card-link" aria-labelledby="comm-title">
+          <Link to={communityItem.link} className="card pink card-link">
             <p className="eyebrow">De la comunidad</p>
             <h2 id="comm-title" style={{ margin: '6px 0' }}>
               {communityItem.title}

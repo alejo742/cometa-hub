@@ -379,6 +379,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                       onClick={() => {
                         const sel = document.getElementById(`sample-${req.id}`) as HTMLSelectElement;
                         if (sel.value) applySample(req.id, sel.value);
+                        else setFileErrors((e) => ({ ...e, [req.id]: 'Primero elige un ejemplo de la lista.' }));
                       }}
                     >
                       Usar ejemplo
