@@ -54,7 +54,13 @@ const SCREENS = {
   trajectory: async (p) => go(p, '/trayectoria/sobre-ti'),
   'trajectory-exp': async (p) => go(p, '/trayectoria/experiencia'),
   'trajectory-report': async (p) => go(p, '/trayectoria/reporte'),
-  'community-mine': async (p) => go(p, '/comunidad/solicitudes'),
+  'community-call': async (p) => go(p, '/comunidad/convocatoria'),
+  wellbeing: async (p) => go(p, '/bienestar'),
+  grades: async (p) => go(p, '/gestiones/a-val-notas2'),
+  'staff-mentoring': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/mentorias/mc-2026-2');
+  },
   'trajectory-cv': async (p) => {
     await go(p, '/trayectoria/cv');
     const b = p.getByRole('button', { name: 'Leer mi CV' }).first();

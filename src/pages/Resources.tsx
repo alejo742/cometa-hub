@@ -144,9 +144,9 @@ export function ResourceDetail() {
       </article>
       {r.restricted && (
         <div>
-          <button className="btn" disabled>
-            <CalendarPlus size={18} aria-hidden="true" /> Pedir una cita (próximamente)
-          </button>
+          <Link className="btn btn-primary" to="/bienestar">
+            <CalendarPlus size={18} aria-hidden="true" /> Agendar con tu terapeuta
+          </Link>
         </div>
       )}
       {v.externalUrl && (

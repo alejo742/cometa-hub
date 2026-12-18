@@ -63,7 +63,8 @@ export function StaffQueue() {
 export function StaffAwaiting() {
   const s = useAppState();
   const { announce } = useApp();
-  const open = s.assignments.filter((a) => isAwaitingMember(a.state)).sort((a, b) => a.dueAt - b.dueAt);
+  // On-demand submissions (e.g. book receipts) aren't owed, so they aren't "waiting".
+  const open = s.assignments.filter((a) => isAwaitingMember(a.state) && !a.onDemand).sort((a, b) => a.dueAt - b.dueAt);
   const [reminder, setReminder] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   const [waiving, setWaiving] = useState<string | null>(null);
   const [reason, setReason] = useState('');

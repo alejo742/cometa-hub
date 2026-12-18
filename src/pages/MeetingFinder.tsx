@@ -21,13 +21,12 @@ export function MeetingFinder() {
   const s = useAppState();
   const { announce, variant } = useApp();
   const [params] = useSearchParams();
-  const requestId = params.get('solicitud');
-  const mentorship = requestId ? s.mentorshipRequests.find((r) => r.id === requestId) : undefined;
-  const offer = mentorship && s.mentorOffers.find((o) => o.id === mentorship.offerId);
+  const withId = params.get('con');
+  const pair = s.mentorPairs.find((p) => p.id === params.get('par'));
   const me = s.people.find((p) => p.id === ME)!;
 
   const candidates = s.availability.filter((a) => a.personId !== ME).map((a) => a.personId);
-  const [participants, setParticipants] = useState<string[]>(() => (offer ? [offer.personId] : ['p-lucia']));
+  const [participants, setParticipants] = useState<string[]>(() => (withId ? [withId] : []));
   const [duration, setDuration] = useState(30);
   const [buffer, setBuffer] = useState(10);
   const [from, setFrom] = useState('2026-12-07');
@@ -83,8 +82,8 @@ export function MeetingFinder() {
           ))}
           <p>Con {other.map((p) => personName(s, p)).join(', ')}</p>
           <div className="row">
-            <Link className="btn btn-primary" to="/comunidad/solicitudes">
-              Mis solicitudes
+            <Link className="btn btn-primary" to="/comunidad">
+              Mis mentorías
             </Link>
             <Button
               onClick={() => {
@@ -104,7 +103,7 @@ export function MeetingFinder() {
   const reports = outcome && 'participants' in outcome ? outcome.participants : [];
   return (
     <div className="stack">
-      <PageHead title="Agendar reunión" meta={offer ? <span>Con {personName(s, offer.personId)} · {mentorship!.topic}</span> : undefined} />
+      <PageHead title="Agendar reunión" meta={pair && withId ? <span>Con {personName(s, withId)} · {pair.topic}</span> : undefined} />
 
       <fieldset>
         <legend className="field-title">Con quién</legend>
@@ -243,12 +242,12 @@ export function MeetingFinder() {
                   const r = repo.createMeetingRequest({
                     organizerId: ME,
                     participantIds: [ME, ...participants],
-                    title: mentorship ? `Mentoría: ${mentorship.topic}` : 'Conversación',
+                    title: pair ? `Mentoría: ${pair.topic}` : 'Conversación',
                     durationMinutes: duration,
                     bufferMinutes: buffer,
                     range,
                     slot: { start: selected.start, end: selected.end },
-                    mentorshipRequestId: mentorship?.id,
+                    pairId: pair?.id,
                   });
                   setBusy(false);
                   if (!r.ok) return setError(r.error);

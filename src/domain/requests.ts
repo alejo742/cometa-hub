@@ -54,6 +54,11 @@ export function isAwaitingStaff(state: AssignmentState): boolean {
   return state === 'submitted' || state === 'in_review' || state === 'resubmitted';
 }
 
+/** Deadline used for on-demand assignments: never overdue, sorts last. */
+export const NO_DEADLINE = 8_640_000_000_000_000;
+
+export const hasDeadline = (a: { dueAt: number; onDemand?: boolean }) => !a.onDemand && a.dueAt < NO_DEADLINE;
+
 export function isResolved(state: AssignmentState): boolean {
   return state === 'completed' || state === 'not_applicable' || state === 'waived' || state === 'cancelled';
 }

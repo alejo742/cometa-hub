@@ -190,6 +190,8 @@ export function StaffRequestDetail() {
         <dd>{d.owner}</dd>
       </dl>
 
+      {!d.onDemand && <EditRequest key={d.id} requestId={d.id} />}
+
       <section className="stack" aria-labelledby="who">
         <h2 id="who" className="field-title">
           Personas ({assigned.length})
@@ -231,5 +233,56 @@ export function StaffRequestDetail() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Change the deadline (open assignments follow) and add people. Nothing already submitted changes. */
+function EditRequest({ requestId }: { requestId: string }) {
+  const s = useAppState();
+  const { announce } = useApp();
+  const d = s.requestDefinitions.find((x) => x.id === requestId)!;
+  const isoDue = new Date(d.defaultDueAt).toISOString().slice(0, 10);
+  const [due, setDue] = useState(isoDue);
+  const [add, setAdd] = useState<string[]>([]);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const candidates = s.people.filter((p) => p.lifecycle !== 'staff' && !s.assignments.some((a) => a.requestId === d.id && a.personId === p.id));
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const r = await api.updateRequest(d.id, due !== isoDue ? { defaultDueAt: at(due, '23:59', 'America/Lima') } : {}, add);
+        setMsg(r.ok ? { tone: 'ok', text: 'Cambios guardados.' } : { tone: 'error', text: r.error });
+        if (r.ok) {
+          setAdd([]);
+          announce('Solicitud actualizada.');
+        }
+      }}
+    >
+      <div className="field-grid">
+        <Field id="edit-due" label="Vence">
+          <input id="edit-due" className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </Field>
+      </div>
+      {candidates.length > 0 && (
+        <fieldset>
+          <legend className="field-title">Agregar personas</legend>
+          <div className="choice-grid">
+            {candidates.map((p) => (
+              <label key={p.id} className="checkbox-row">
+                <input type="checkbox" checked={add.includes(p.id)} onChange={(e) => setAdd(e.target.checked ? [...add, p.id] : add.filter((x) => x !== p.id))} />
+                {p.preferredName}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {msg && <Callout tone={msg.tone}>{msg.text}</Callout>}
+      <div>
+        <Button kind="primary" type="submit" disabled={due === isoDue && add.length === 0}>
+          Guardar cambios
+        </Button>
+      </div>
+    </form>
   );
 }

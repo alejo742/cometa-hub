@@ -11,7 +11,10 @@ const ROUTES = [
   ['member', '/trayectoria/sobre-ti'],
   ['member', '/trayectoria/cv'],
   ['member', '/trayectoria/reporte'],
-  ['member', '/comunidad/solicitudes'],
+  ['member', '/comunidad/convocatoria'],
+  ['member', '/bienestar'],
+  ['member', '/trayectoria/educacion'],
+  ['member', '/gestiones/a-val-notas2'],
   ['member', '/comunidad'],
   ['member', '/comunidad/reunion'],
   ['member', '/recursos'],
@@ -23,6 +26,8 @@ const ROUTES = [
   ['staff', '/staff/solicitudes/req-libros'],
   ['staff', '/staff/solicitudes/nueva'],
   ['staff', '/staff/beneficios/asignaciones'],
+  ['staff', '/staff/mentorias/mc-2027-1'],
+  ['staff', '/staff/bienestar'],
   ['staff', '/staff/beneficios/nueva'],
   ['staff', '/staff/recursos/r-libros'],
 ];
@@ -109,7 +114,8 @@ async function keyboardJourney() {
 
   await page.evaluate(() => document.body.focus());
   await step('skip link is reachable first', /Saltar/);
-  await step('reach the books receipt request in the sidebar', /^a\|.*Comprobantes de libros/);
+  if (await step('reach the «Gestiones» group in the sidebar', /^button\|.*Gestiones/)) await page.keyboard.press('Enter');
+  await step('reach «Subir comprobante de libros» in the sidebar', /^a\|.*Subir comprobante de libros/);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(900);
   await step('reach the synthetic sample selector', /^select\|sample-/);

@@ -104,11 +104,11 @@ async function run(name, viewport, reducedMotion) {
 
   // ---------------- Journey 1: receipt request
   await soft(P('journey 1'), async () => {
-    await page.locator('main').getByRole('link', { name: 'Comprobantes de libros · 2026-27' }).first().click();
+    await nav(page, '/gestiones/a-val-libros');
     await page.waitForSelector('text=Lee:');
     await page.locator('main').getByRole('link', { name: 'Cómo presentar comprobantes de libros' }).click();
     check(P('J1 policy opens in context'), await visible(page, 'Aprobar un comprobante no significa'));
-    await page.locator('main').getByRole('link', { name: /← Comprobantes/ }).click();
+    await page.locator('main').getByRole('link', { name: /← Comprobante/ }).click();
     await page.waitForSelector('input[type=file]');
 
     const file = page.locator('input[type=file]').first();
@@ -145,7 +145,7 @@ async function run(name, viewport, reducedMotion) {
     await shot('04-submitted');
 
     await setRole(page, 'Staff');
-    await page.locator('main').getByRole('link', { name: /Valeria · Comprobantes/ }).click();
+    await page.locator('main').getByRole('link', { name: /Valeria · Comprobante de libros/ }).click();
     await page.waitForSelector('text=Decisión');
     check(P('sidebar marks the open submission'), ((await page.locator('nav[aria-label="Principal"] a[aria-current="page"]').textContent()) ?? '').includes('Valeria'));
     check(P('J1 edited value keeps the proposal'), await visible(page, 'antes: 2026-11-18'));
@@ -207,19 +207,11 @@ async function run(name, viewport, reducedMotion) {
     await shot('08-snapshot');
   });
 
-  // ---------------- Journey 3: mentor + meeting
+  // ---------------- Journey 3: assigned mentors, meeting proposals, sign-up and staff assignment
   await soft(P('journey 3'), async () => {
     await nav(page, '/comunidad');
-    await page.locator('#tema').selectOption('Prácticas');
-    check(P('J3 topic filter shows Lucía only'), (await page.locator('.mentor-card', { hasText: 'Lucía' }).isVisible()) && (await page.locator('.mentor-card').count()) < 5);
-    await page.locator('#tema').selectOption('todos');
-    const mateo = page.locator('.mentor-card', { hasText: 'Mateo' });
-    check(P('J3 capacity-full mentor cannot be requested'), (await waitVisible(mateo.getByText('Sin cupo por ahora'))) && (await mateo.getByRole('button', { name: 'Pedir ayuda' }).isDisabled()));
-    const lucia = page.locator('.mentor-card', { hasText: 'Lucía' });
-    await lucia.getByRole('button', { name: 'Pedir ayuda' }).click();
-    await lucia.locator('textarea').fill('Quiero preparar mi primera entrevista técnica.');
-    await shot('09-mentor-request');
-    await lucia.getByRole('button', { name: 'Enviar y buscar horario' }).click();
+    check(P('J3 mentee sees assigned mentors'), (await visible(page, 'Te acompañan')) && (await page.locator('main li', { hasText: 'Lucía' }).first().isVisible()));
+    await page.locator('main li', { hasText: 'Lucía' }).first().getByRole('link', { name: 'Agendar' }).click();
     await page.waitForURL('**/comunidad/reunion**');
     await page.waitForSelector('.slot');
     const firstSlot = await page.locator('.slot').first().innerText();
@@ -230,30 +222,25 @@ async function run(name, viewport, reducedMotion) {
     await page.getByRole('button', { name: 'Enviar propuesta' }).click();
     await page.waitForSelector('text=Propuesta enviada');
     check(P('J3 proposal created with Lucía'), await visible(page, 'Con Lucía'));
-    await page.locator('main').getByRole('link', { name: 'Mis solicitudes' }).click();
-    await page.getByRole('button', { name: /Simular respuesta de Lucía/ }).click();
-    check(P('J3 accepted state'), await page.locator('li', { hasText: 'Lucía · Prácticas' }).getByText('Aceptada').isVisible());
+    await page.locator('main').getByRole('link', { name: 'Mis mentorías' }).click();
+    const lucMeeting = page.locator('main li', { hasText: 'Lucía · Mentoría' }).first();
+    await lucMeeting.getByRole('button', { name: /Simular respuesta de Lucía/ }).click();
+    check(P('J3 accepted state'), await waitVisible(lucMeeting.getByText('Confirmada')));
 
-    // Declined (Ana)
-    await nav(page, '/comunidad');
-    await page.locator('#q').fill('ensayo');
-    const ana = page.locator('.mentor-card', { hasText: 'Ana' });
-    await ana.getByRole('button', { name: 'Pedir ayuda' }).click();
-    await ana.locator('textarea').fill('Revisar mi ensayo de posgrado.');
-    await ana.getByRole('button', { name: 'Enviar y buscar horario' }).click();
+    // Declined (Ana, manual availability only)
+    await nav(page, '/comunidad/reunion?con=p-ana');
     await page.waitForSelector('.slot');
     check(P('J3 manual availability gives Ana slots'), (await page.locator('.slot').count()) > 0);
-    await nav(page, '/comunidad/solicitudes');
-    await page.getByRole('button', { name: /Simular respuesta de Ana/ }).click();
-    check(P('J3 declined state'), await page.locator('li', { hasText: 'Ana · ' }).getByText('No pudo esta vez').isVisible());
+    await page.locator('.slot').first().click();
+    await page.getByRole('button', { name: 'Enviar propuesta' }).click();
+    await page.waitForSelector('text=Propuesta enviada');
+    await nav(page, '/comunidad');
+    const anaMeeting = page.locator('main li', { hasText: 'Ana · ' }).first();
+    await anaMeeting.getByRole('button', { name: /Simular respuesta de Ana/ }).click();
+    check(P('J3 declined state offers another time'), (await waitVisible(anaMeeting.getByText('No pudo'))) && (await anaMeeting.getByRole('link', { name: 'Proponer otro horario' }).isVisible()));
 
     // No common time (Sofía, Tokyo)
-    await nav(page, '/comunidad');
-    await page.locator('#q').fill('Asia');
-    const sofia = page.locator('.mentor-card', { hasText: 'Sofía' });
-    await sofia.getByRole('button', { name: 'Pedir ayuda' }).click();
-    await sofia.locator('textarea').fill('Comparar becas en Japón.');
-    await sofia.getByRole('button', { name: 'Enviar y buscar horario' }).click();
+    await nav(page, '/comunidad/reunion?con=p-sofia');
     await page.waitForSelector('text=No hay un horario común');
     check(P('J3 no-common-time offers a wider range'), await page.getByRole('button', { name: 'Ampliar una semana' }).isVisible());
     await shot('11-no-common-time');
@@ -265,6 +252,62 @@ async function run(name, viewport, reducedMotion) {
     await page.getByRole('button', { name: /Simular que acepta/ }).click();
     await page.waitForSelector('.slot');
     check(P('J3 disconnected calendar shown as not fully known'), await page.locator('.coverage-list', { hasText: 'Diego' }).isVisible());
+
+    // Sign up as mentor in the open call
+    await nav(page, '/comunidad/convocatoria');
+    await page.getByLabel('Postulación a becas').check();
+    await page.getByLabel('1 persona').check();
+    await page.getByRole('button', { name: 'Inscribirme' }).click();
+    check(P('J3 mentor sign-up saved'), await visible(page, 'Estás inscrita/o'));
+
+    // Staff: capacity full, then assign a mentee to Valeria
+    await setRole(page, 'Staff');
+    await nav(page, '/staff/mentorias/mc-2026-2');
+    const mentorRow = (name) => page.locator('main ul.rows > li').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+    const mateo = mentorRow('Mateo');
+    await mateo.locator('select').first().selectOption({ label: 'Sofía' });
+    await mateo.getByRole('button', { name: /Asignar/ }).click();
+    check(P('J3 capacity-full mentor cannot take more'), await visible(page, 'Mateo ya tiene 2 mentees'));
+    await nav(page, '/staff/mentorias/mc-2027-1');
+    const val = mentorRow('Valeria');
+    await val.locator('select').first().selectOption({ label: 'Sofía' });
+    await val.getByRole('button', { name: /Asignar/ }).click();
+    check(P('J3 staff assigned a mentee'), await waitVisible(val.locator('.chips li', { hasText: 'Sofía' })));
+    await setRole(page, 'Miembro');
+    await nav(page, '/comunidad');
+    check(P('J3 mentor sees assigned mentee'), (await visible(page, 'Acompañas')) && (await page.locator('main li', { hasText: 'Sofía' }).first().isVisible()));
+  });
+
+  // ---------------- Becario-informed features
+  await soft(P('features'), async () => {
+    // Wellbeing: assigned therapist's booking page
+    await nav(page, '/bienestar');
+    const book = page.getByRole('link', { name: 'Agendar una sesión' });
+    check(P('wellbeing opens assigned therapist booking page'), (await visible(page, 'Terapeuta A')) && (await book.getAttribute('href'))?.startsWith('https://') === true);
+    // Grades: own fields, no receipt samples
+    await nav(page, '/gestiones/a-val-notas2');
+    check(P('grades request asks for term and GPA'), (await page.locator('#f-term').isVisible()) && (await page.locator('#f-gpa').isVisible()) && (await page.locator('select[id^=sample-]').count()) === 0);
+    // On-demand book receipt
+    await nav(page, '/gestiones/nuevo/req-libros');
+    await page.waitForURL(/\/gestiones\/a-/);
+    check(P('book receipt starts on demand without a deadline'), (await page.locator('main h1').innerText()).toLowerCase().includes('comprobante de libros') && !(await page.locator('main .screen-meta').innerText()).includes('Vence'));
+    // Education editing
+    await nav(page, '/trayectoria/educacion');
+    await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+    await page.locator('#edu-inst').fill('Instituto de verano (ficticio)');
+    await page.locator('#edu-prog').fill('Programa de verano');
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    check(P('education entry added'), await visible(page, 'Instituto de verano (ficticio)'));
+    // Staff: wellbeing assignment and request edit
+    await setRole(page, 'Staff');
+    await nav(page, '/staff/bienestar');
+    await page.getByLabel('Ana').selectOption({ label: 'Terapeuta A (ficticia)' });
+    check(P('staff assigns a therapist'), (await page.getByLabel('Ana').inputValue()) === 'th-1');
+    await nav(page, '/staff/solicitudes/req-notas-2');
+    await page.getByLabel('Camila').check();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    check(P('staff adds a person to a request'), (await visible(page, 'Cambios guardados')) && (await visible(page, 'Personas (3)')));
+    await setRole(page, 'Miembro');
   });
 
   // ---------------- Journey 4: resource maintenance
@@ -367,14 +410,14 @@ async function run(name, viewport, reducedMotion) {
   await soft(P('waive open assignment'), async () => {
     await setRole(page, 'Staff');
     await nav(page, '/staff/esperando');
-    const row = page.locator('section[aria-labelledby="open-assignments"] li', { hasText: 'Diego' }).first();
+    const row = page.locator('section[aria-labelledby="open-assignments"] li', { hasText: 'Diego · Reporte de trayectoria' }).first();
     await row.getByRole('button', { name: /Exonerar a Diego/ }).click();
     await row.getByRole('button', { name: 'Confirmar exoneración' }).click();
     check(P('waive without reason is refused'), await visible(page, 'Indica el motivo'));
     await row.getByLabel('Motivo').fill('Actualización recibida por otro canal (sintético).');
     await row.getByRole('button', { name: 'Confirmar exoneración' }).click();
     check(P('waived assignment leaves the open list'),
-      await page.locator('section[aria-labelledby="open-assignments"] li', { hasText: 'Diego' }).waitFor({ state: 'detached', timeout: 3000 }).then(() => true).catch(() => false));
+      await page.locator('section[aria-labelledby="open-assignments"] li', { hasText: 'Diego · Reporte de trayectoria' }).waitFor({ state: 'detached', timeout: 3000 }).then(() => true).catch(() => false));
     check(P('waive is announced'), await visible(page, 'quedó exonerada'));
     await setRole(page, 'Miembro');
   });

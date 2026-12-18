@@ -71,7 +71,8 @@ export function awardSummary(s: AppState, award: BenefitAward): AwardSummary {
 
 export function memberActions(s: AppState, personId: string, now: number) {
   return s.assignments
-    .filter((a) => a.personId === personId && isAwaitingMember(a.state))
+    // An on-demand item counts once the member has started it.
+    .filter((a) => a.personId === personId && isAwaitingMember(a.state) && !(a.onDemand && a.state === 'assigned' && !s.submissions.some((x) => x.assignmentId === a.id)))
     .sort((a, b) => {
       // Correction requests first, then by deadline.
       const pa = a.state === 'changes_requested' ? 0 : 1;

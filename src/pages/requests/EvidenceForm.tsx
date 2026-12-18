@@ -16,8 +16,7 @@ import { now as clockNow } from '../../data/clock';
 /** Object URLs for local previews live only in memory for this tab; never persisted or uploaded. */
 const previewUrls = new Map<string, string>();
 
-const FIELD_KEYS = ['merchant', 'purchaseDate', 'total', 'currency'] as const;
-const FIELD_LABELS: Record<(typeof FIELD_KEYS)[number], string> = { merchant: 'Comercio', purchaseDate: 'Fecha de compra', total: 'Total', currency: 'Moneda' };
+const FIELD_LABELS: Record<string, string> = { merchant: 'Comercio', purchaseDate: 'Fecha de compra', total: 'Total', currency: 'Moneda' };
 
 async function sha256(file: File): Promise<string> {
   const buf = await file.arrayBuffer();
@@ -134,12 +133,18 @@ interface Props {
   onSubmitted: (rev: SubmissionRevision, replayed: boolean) => void;
 }
 
-export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
+export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
   const { announce, prefs, variant } = useApp();
   const s = useAppState();
   const sub = s.submissions.find((x) => x.assignmentId === assignment.id);
   const prior = latestRevision(sub);
-  const requirements = benefit?.evidence.length ? benefit.evidence : [{ id: 'ev-doc', label: 'Documento', required: true }];
+  const requirements = def.evidence?.length ? def.evidence : benefit?.evidence.length ? benefit.evidence : [{ id: 'ev-doc', label: 'Documento', required: true }];
+  const fieldDefs = def.fields ?? benefit?.fields ?? [];
+  // Receipts (a money field) get the currency selector and the sample files.
+  const receiptLike = fieldDefs.some((f) => f.type === 'money');
+  const fieldKeys = [...fieldDefs.map((f) => f.key), ...(receiptLike ? ['currency'] : [])];
+  const labelOf = (k: string) => fieldDefs.find((f) => f.key === k)?.label ?? FIELD_LABELS[k] ?? k;
+  const typeOf = (k: string) => fieldDefs.find((f) => f.key === k)?.type ?? 'text';
 
   // Start from the draft, else (for corrections) from the last revision so nothing has to be retyped.
   const [values, setValues] = useState<Record<string, FieldValue>>(() => structuredClone(sub?.draft?.values ?? prior?.values ?? {}));
@@ -233,8 +238,8 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
 
   function validateFields(): boolean {
     const errs: Record<string, string> = {};
-    for (const f of benefit?.fields ?? []) if (f.required && !values[f.key]?.value?.trim()) errs[f.key] = 'Obligatorio.';
-    if (benefit?.fields.some((f) => f.type === 'money') && !values.currency?.value) errs.currency = 'Elige la moneda.';
+    for (const f of fieldDefs) if (f.required && !values[f.key]?.value?.trim()) errs[f.key] = 'Obligatorio.';
+    if (receiptLike && !values.currency?.value) errs.currency = 'Elige la moneda.';
     const cur = values.currency?.value ?? '';
     if (values.total?.value && isCurrencyCode(cur)) {
       const p = parseMajorToMinor(values.total.value, cur);
@@ -262,7 +267,7 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
       setError('Revisa los datos marcados.');
       return;
     }
-    if (!reviewed) {
+    if (fieldKeys.length > 0 && !reviewed) {
       setError('Marca «Los datos están correctos».');
       return;
     }
@@ -303,7 +308,7 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
           <p>{correctionNotes.message}</p>
           {Object.entries(correctionNotes.fieldNotes).map(([k, n]) => (
             <p key={k} className="small">
-              {FIELD_LABELS[k as keyof typeof FIELD_LABELS] ?? k}: {n}
+              {labelOf(k)}: {n}
             </p>
           ))}
         </Callout>
@@ -356,6 +361,7 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
                     style={{ maxWidth: '100%' }}
                   />
                 </label>
+                {receiptLike && (
                 <div className="field">
                   <label htmlFor={`sample-${req.id}`}>O usa un ejemplo</label>
                   <div className="row">
@@ -382,6 +388,7 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
                     </Button>
                   </div>
                 </div>
+                )}
                 {fileErrors[req.id] && (
                   <div id={errId}>
                     <Callout tone="error" title={ev ? FAILURE_TEXT[ev.extraction] ?? 'Problema con el archivo' : 'Problema con el archivo'}>
@@ -424,17 +431,18 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
         );
       })}
 
+      {fieldKeys.length > 0 && (
       <section className="stack" aria-labelledby="fields-title">
         <h2 id="fields-title" className="field-title">
           Datos
         </h2>
         <div className="field-grid">
-          {FIELD_KEYS.map((k) => {
+          {fieldKeys.map((k) => {
             const v = values[k];
             const id = `f-${k}`;
             const describedBy = fieldErrors[k] ? `${id}-error` : undefined;
             return (
-              <Field key={k} id={id} label={FIELD_LABELS[k]} error={fieldErrors[k]}>
+              <Field key={k} id={id} label={labelOf(k)} error={fieldErrors[k]}>
                 {k === 'currency' ? (
                   <select id={id} className="select" value={v?.value ?? ''} onChange={(e) => setField(k, e.target.value)} aria-invalid={!!fieldErrors[k]} aria-describedby={describedBy}>
                     <option value="">Elige…</option>
@@ -448,13 +456,13 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
                   <input
                     id={id}
                     className="input"
-                    type={k === 'purchaseDate' ? 'date' : 'text'}
-                    inputMode={k === 'total' ? 'decimal' : undefined}
+                    type={typeOf(k) === 'date' ? 'date' : 'text'}
+                    inputMode={typeOf(k) === 'money' || typeOf(k) === 'number' ? 'decimal' : undefined}
                     value={v?.value ?? ''}
                     onChange={(e) => setField(k, e.target.value)}
                     aria-invalid={!!fieldErrors[k]}
                     aria-describedby={describedBy}
-                    placeholder={k === 'total' ? '0.00' : undefined}
+                    placeholder={typeOf(k) === 'money' ? '0.00' : undefined}
                   />
                 )}
               </Field>
@@ -466,6 +474,7 @@ export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
           Los datos están correctos
         </label>
       </section>
+      )}
 
       {error && (
         <div ref={errorRef} tabIndex={-1}>

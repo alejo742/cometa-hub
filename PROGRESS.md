@@ -1,6 +1,6 @@
 # Progress
 
-_Prototype + connected pilot. Last updated 2026-12-11._
+_Prototype + connected pilot. Last updated 2026-12-18._
 
 ## Done
 - Project started empty except `.env`, which is preserved and was never read.
@@ -38,8 +38,21 @@ _Prototype + connected pilot. Last updated 2026-12-11._
   - Demo clock fixed to the fixtures' week.
   - Checks: no overflow, 36/36 unit, 125/125 journeys, 38/38 a11y.
 
+- 2026-12-18 (`redesign/sidebar`): complete overhaul.
+  - Sidebar with collapsible groups listing every item; one focused screen per task; no explanatory titles or disclaimers; Lucide icons.
+  - Becario-informed flows:
+    - grades every term (term + GPA fields);
+    - travel evidence (itinerary + purchase);
+    - book receipts on demand, with no deadline;
+    - mentoring as call → sign-up (1–2 mentees) → staff assignment;
+    - each becario's assigned therapist with a Google booking link.
+  - Finished half-built pieces: meeting replies (accept/decline), education editing, staff request editing (deadline, add people).
+  - Checks: 40/40 unit, 143/143 journeys, 60/60 a11y, no layout overflow.
+
 ## Now
-- Alejandro: link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);` in the SQL editor), then set the auth Site URL and redirect URLs in the Supabase dashboard.
+- Alejandro: share the hosted Cometa project's URL and publishable key (the root `.env` only has a database password; the Supabase CLI login only sees «La Comunidad»). Then:
+  - link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);`);
+  - allow the localhost redirect URLs in Supabase Auth.
 - Waiting for review of the motion and design choices (see DEVELOPMENT_REPORT §4).
 
 ## Blockers

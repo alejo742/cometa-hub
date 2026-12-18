@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAppState } from '../app/AppContext';
 import { ME } from '../data/fixtures';
 import { memberActions } from '../data/selectors';
+import { hasDeadline } from '../domain/requests';
 import { formatInZone } from '../domain/time';
 import { ButtonLink, Pill, StatePill } from '../ui/components';
 import { now as clockNow } from '../data/clock';
@@ -41,9 +42,9 @@ export function Home() {
         <h1 id="next-title" tabIndex={-1} data-page-title>
           {next.def.title}
         </h1>
-        <p className="next-due">
-          Vence el {formatInZone(next.assignment.dueAt, next.assignment.timeZone, { weekday: 'long', day: 'numeric', month: 'long' })}
-        </p>
+        {hasDeadline(next.assignment) && (
+          <p className="next-due">Vence el {formatInZone(next.assignment.dueAt, next.assignment.timeZone, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        )}
         <div className="row">
           <ButtonLink to={`/gestiones/${next.assignment.id}`} kind="primary">
             {verb}

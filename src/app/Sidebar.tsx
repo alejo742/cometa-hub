@@ -21,7 +21,7 @@ import {
   Inbox,
   Library,
   ListChecks,
-  MessagesSquare,
+  Megaphone,
   Plus,
   ScrollText,
   School,
@@ -31,6 +31,7 @@ import {
   Users,
   Wallet,
   HandCoins,
+  HeartHandshake,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -53,12 +54,24 @@ export interface NavGroup {
 
 const short = (t: string) => t.replace(/ · .*$/, '');
 
-export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
-  const mine = s.assignments.filter((a) => a.personId === ME);
+export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[]; extras: NavItem[] } {
+  // Unstarted on-demand items (e.g. a receipt never begun) aren't listed; "Subir…" starts one.
+  const mine = s.assignments.filter((a) => a.personId === ME && !(a.onDemand && a.state === 'assigned' && !s.submissions.some((x) => x.assignmentId === a.id)));
+  const labelFor = (a: (typeof mine)[number]) => {
+    const title = short(s.requestDefinitions.find((d) => d.id === a.requestId)?.title ?? 'Gestión');
+    if (!a.onDemand) return title;
+    const sub = s.submissions.find((x) => x.assignmentId === a.id);
+    const merchant = (sub?.revisions.at(-1)?.values ?? sub?.draft?.values)?.merchant?.value;
+    return merchant ? `${title} · ${merchant}` : title;
+  };
   const order = (st: string) => (isAwaitingMember(st as never) ? 0 : isAwaitingStaff(st as never) ? 1 : 2);
   const sorted = [...mine].sort((a, b) => order(a.state) - order(b.state) || a.dueAt - b.dueAt);
   const pendingCv = s.cvReviewStarted ? s.cvProposals.filter((c) => c.state === 'pending').length : 0;
   const resources = s.resources.filter((r) => !r.archived && r.versions.length > 0);
+  // On-demand requests the member can start (they hold an award for its benefit).
+  const openCall = s.mentorCalls.find((c) => c.state === 'open');
+  const callPending = !!openCall && !s.mentorSignups.some((x) => x.callId === openCall.id && x.personId === ME);
+  const startable = s.requestDefinitions.filter((d) => d.onDemand && (!d.benefitId || s.awards.some((aw) => aw.personId === ME && aw.benefitId === d.benefitId)));
   return {
     home: { to: '/', label: 'Lo siguiente', icon: House, count: mine.filter((a) => isAwaitingMember(a.state)).length },
     groups: [
@@ -67,11 +80,14 @@ export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
         label: 'Gestiones',
         icon: FileText,
         match: ['/gestiones'],
-        items: sorted.map((a) => ({
-          to: `/gestiones/${a.id}`,
-          label: short(s.requestDefinitions.find((d) => d.id === a.requestId)?.title ?? 'Gestión'),
-          tone: STATE_TONE[a.state],
-        })),
+        items: [
+          ...sorted.map((a) => ({
+            to: `/gestiones/${a.id}`,
+            label: labelFor(a),
+            tone: STATE_TONE[a.state],
+          })),
+          ...startable.map((d) => ({ to: `/gestiones/nuevo/${d.id}`, label: `Subir ${d.title.toLowerCase()}`, icon: Plus })),
+        ],
       },
       {
         id: 'trayectoria',
@@ -92,8 +108,8 @@ export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
         icon: Users,
         match: ['/comunidad'],
         items: [
-          { to: '/comunidad', label: 'Mentorías', icon: HandHeart },
-          { to: '/comunidad/solicitudes', label: 'Mis solicitudes', icon: MessagesSquare },
+          { to: '/comunidad', label: 'Mis mentorías', icon: HandHeart },
+          { to: '/comunidad/convocatoria', label: 'Convocatoria', icon: Megaphone, count: callPending ? 1 : undefined },
           { to: '/comunidad/reunion', label: 'Agendar reunión', icon: CalendarClock },
         ],
       },
@@ -105,10 +121,11 @@ export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
         items: [{ to: '/recursos', label: 'Buscar', icon: Search }, ...resources.map((r) => ({ to: `/recursos/${r.id}`, label: r.versions.at(-1)!.title, icon: ScrollText }))],
       },
     ],
+    extras: [{ to: '/bienestar', label: 'Bienestar', icon: HeartHandshake }],
   };
 }
 
-export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
+export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[]; extras: NavItem[] } {
   const queue = assignmentsAwaitingStaff(s);
   return {
     home: { to: '/staff', label: 'Por revisar', icon: Inbox, count: queue.length },
@@ -138,6 +155,16 @@ export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
         ],
       },
       {
+        id: 'mentorias',
+        label: 'Mentorías',
+        icon: HandHeart,
+        match: ['/staff/mentorias'],
+        items: [
+          ...s.mentorCalls.map((c) => ({ to: `/staff/mentorias/${c.id}`, label: c.title, icon: Megaphone, count: c.state === 'open' ? s.mentorSignups.filter((x) => x.callId === c.id).length || undefined : undefined })),
+          { to: '/staff/mentorias/nueva', label: 'Nueva convocatoria', icon: Plus },
+        ],
+      },
+      {
         id: 'beneficios',
         label: 'Beneficios',
         icon: Wallet,
@@ -161,6 +188,7 @@ export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
         ],
       },
     ],
+    extras: [{ to: '/staff/bienestar', label: 'Bienestar', icon: HeartHandshake }],
   };
 }
 
@@ -221,6 +249,11 @@ export function Sidebar({ role, footer }: { role: Role; footer: ReactNode }) {
         </li>
         {nav.groups.map((g) => (
           <Group key={g.id} group={g} pathname={pathname} open={!!open[g.id]} onToggle={() => setOpen((o) => ({ ...o, [g.id]: !o[g.id] }))} />
+        ))}
+        {nav.extras.map((i) => (
+          <li key={i.to} className="side-extra">
+            <ItemLink item={i} current={pathname === i.to} />
+          </li>
         ))}
       </ul>
       <div className="side-footer">{footer}</div>

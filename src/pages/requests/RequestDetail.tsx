@@ -1,10 +1,10 @@
 import { useRef, useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { simulateLatency, useApp, useAppState } from '../../app/AppContext';
 import { ME } from '../../data/fixtures';
 import { newId } from '../../data/repository';
 import { latestRevision } from '../../data/selectors';
-import { isAwaitingMember, isOverdue } from '../../domain/requests';
+import { hasDeadline, isAwaitingMember, isOverdue } from '../../domain/requests';
 import { formatInZone } from '../../domain/time';
 import type { SubmissionRevision } from '../../domain/types';
 import { SubmissionConfirmation } from '../../ui/Celebration';
@@ -58,7 +58,7 @@ export function RequestDetail() {
           <>
             <StatePill state={a.state} />
             {isOverdue(a, clockNow()) && <Pill tone="warn">Venció</Pill>}
-            {canAct && <span>Vence el {due}</span>}
+            {canAct && hasDeadline(a) && <span>Vence el {due}</span>}
           </>
         }
       />
@@ -232,4 +232,16 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
       )}
     </section>
   );
+}
+
+/** Starts a new on-demand submission (e.g. a book receipt) and opens it. */
+export function StartOnDemand() {
+  const { requestId = '' } = useParams();
+  const [target, setTarget] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void api.startOnDemand(requestId, ME).then((r) => (r.ok ? setTarget(r.value.id) : setError(r.error)));
+  }, [requestId]);
+  if (target) return <Navigate to={`/gestiones/${target}`} replace />;
+  return error ? <Callout tone="error">{error}</Callout> : null;
 }

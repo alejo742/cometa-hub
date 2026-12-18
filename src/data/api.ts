@@ -11,12 +11,14 @@ import type { Json } from '../lib/database.types';
 import type { Money } from '../domain/money';
 import type { RequestEvent } from '../domain/requests';
 import type {
+  AcademicEnrollment,
   BenefitDefinition,
   EvidenceRef,
   Experience,
   FieldValue,
   PersonId,
   Profile,
+  RequestAssignment,
   RequestDefinition,
   ResourceDraft,
   ReviewDecision,
@@ -182,6 +184,17 @@ const methods = {
     return ok(repo.definition(r.value)!);
   },
 
+  // On-demand starts and request edits are demo-only until the server schema has them.
+  async startOnDemand(requestId: string, personId: string) {
+    if (remote()) return fail<RequestAssignment>('Aún no disponible en modo conectado.');
+    return repo.startOnDemand(requestId, personId);
+  },
+
+  async updateRequest(requestId: string, patch: { title?: string; description?: string; defaultDueAt?: number }, assignees?: string[]) {
+    if (remote()) return fail<RequestDefinition>('Aún no disponible en modo conectado.');
+    return repo.updateRequest(requestId, patch, assignees);
+  },
+
   async attachResource(requestId: string, resourceId: string) {
     return persist(
       () => repo.attachResource(requestId, resourceId),
@@ -313,6 +326,10 @@ const methods = {
 
   async upsertExperience(personId: PersonId, exp: Experience) {
     return persist(() => repo.upsertExperience(personId, exp), () => saveProfile(personId));
+  },
+
+  async upsertEducation(personId: PersonId, edu: AcademicEnrollment) {
+    return persist(() => repo.upsertEducation(personId, edu), () => saveProfile(personId));
   },
 
   async removeExperience(personId: PersonId, expId: string) {

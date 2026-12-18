@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { repo, simulateLatency, useApp, useAppState } from '../app/AppContext';
 import { ME, graduationYears } from '../data/fixtures';
 import { newId } from '../data/repository';
-import type { Experience, ExperienceKind, ProposedProfileChange } from '../domain/types';
+import type { AcademicEnrollment, Experience, ExperienceKind, ProposedProfileChange } from '../domain/types';
+import { now as clockNow } from '../data/clock';
 import { formatInZone } from '../domain/time';
 import { Button, Callout, CheckIcon, Field, PageHead, Pill, StatePill } from '../ui/components';
 import { api } from '../data/api';
@@ -207,18 +208,94 @@ function About() {
 
 function Education() {
   const s = useAppState();
+  const { announce } = useApp();
   const profile = s.profiles.find((p) => p.personId === ME)!;
+  const [editing, setEditing] = useState<AcademicEnrollment | 'new' | null>(null);
+  const [error, setError] = useState('');
+  if (editing) {
+    const e: AcademicEnrollment =
+      editing === 'new' ? { id: newId('edu'), institution: '', program: '', major: '', expectedGraduationYear: new Date(clockNow()).getUTCFullYear() + 2, calendar: 'semestres', startedOn: '' } : editing;
+    return (
+      <form
+        className="stack"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const f = new FormData(ev.currentTarget);
+          const next: AcademicEnrollment = {
+            ...e,
+            institution: String(f.get('institution') ?? ''),
+            program: String(f.get('program') ?? ''),
+            major: String(f.get('major') ?? ''),
+            expectedGraduationYear: Number(f.get('grad')),
+            calendar: f.get('calendar') === 'trimestres' ? 'trimestres' : 'semestres',
+            startedOn: String(f.get('started') ?? ''),
+            endedOn: String(f.get('ended') ?? '') || undefined,
+          };
+          const r = await api.upsertEducation(ME, next);
+          if (!r.ok) return setError(r.error);
+          announce('Educación guardada.');
+          setError('');
+          setEditing(null);
+        }}
+      >
+        <PageHead title={editing === 'new' ? 'Nueva institución' : 'Editar educación'} />
+        <div className="field-grid">
+          <Field id="edu-inst" label="Institución">
+            <input id="edu-inst" name="institution" className="input" defaultValue={e.institution} />
+          </Field>
+          <Field id="edu-prog" label="Programa">
+            <input id="edu-prog" name="program" className="input" defaultValue={e.program} placeholder="Pregrado" />
+          </Field>
+          <Field id="edu-major" label="Carrera">
+            <input id="edu-major" name="major" className="input" defaultValue={e.major} />
+          </Field>
+          <Field id="edu-grad" label="Año de graduación">
+            <input id="edu-grad" name="grad" className="input" inputMode="numeric" defaultValue={e.expectedGraduationYear} />
+          </Field>
+          <Field id="edu-cal" label="Calendario">
+            <select id="edu-cal" name="calendar" className="select" defaultValue={e.calendar}>
+              <option value="semestres">Semestres</option>
+              <option value="trimestres">Trimestres</option>
+            </select>
+          </Field>
+          <Field id="edu-start" label="Inicio">
+            <input id="edu-start" name="started" className="input" type="date" defaultValue={e.startedOn} />
+          </Field>
+          <Field id="edu-end" label="Fin (vacío si sigue)">
+            <input id="edu-end" name="ended" className="input" type="date" defaultValue={e.endedOn ?? ''} />
+          </Field>
+        </div>
+        {error && <Callout tone="error">{error}</Callout>}
+        <div className="row">
+          <Button kind="primary" type="submit">
+            Guardar
+          </Button>
+          <Button onClick={() => setEditing(null)}>Cancelar</Button>
+        </div>
+      </form>
+    );
+  }
   return (
     <>
-      <PageHead title="Educación" />
+      <PageHead title="Educación">
+        <Button kind="primary" onClick={() => setEditing('new')}>
+          Agregar
+        </Button>
+      </PageHead>
       <ul className="rows">
         {profile.education.map((e) => (
-          <li key={e.id}>
-            <strong>{e.institution}</strong>
-            <p className="small">
-              {e.program}, {e.major}
-            </p>
-            <p className="small muted">{e.endedOn ? `Terminó en ${e.endedOn.slice(0, 4)}` : `Graduación ${e.expectedGraduationYear}`}</p>
+          <li key={e.id} className="row-item">
+            <div>
+              <strong>{e.institution}</strong>
+              <p className="small">
+                {e.program}
+                {e.major ? `, ${e.major}` : ''}
+              </p>
+              <p className="small muted">{e.endedOn ? `Terminó en ${e.endedOn.slice(0, 4)}` : `Graduación ${e.expectedGraduationYear}`}</p>
+            </div>
+            <Button size="small" kind="ghost" onClick={() => setEditing(e)} aria-label={`Editar ${e.institution}`}>
+              Editar
+            </Button>
           </li>
         ))}
       </ul>
