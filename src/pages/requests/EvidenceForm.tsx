@@ -11,6 +11,7 @@ import { isCurrencyCode, parseMajorToMinor, SUPPORTED_CURRENCIES } from '../../d
 import type { BenefitDefinition, EvidenceRef, FieldValue, RequestAssignment, RequestDefinition, SubmissionRevision } from '../../domain/types';
 import { Button, Callout, Field, SimBadge } from '../../ui/components';
 import { api } from '../../data/api';
+import { now as clockNow } from '../../data/clock';
 
 /** Object URLs for local previews live only in memory for this tab; never persisted or uploaded. */
 const previewUrls = new Map<string, string>();
@@ -33,7 +34,7 @@ const FAILURE_TEXT: Record<string, string> = {
 function SampleReceipt({ fileId }: { fileId: string }) {
   if (fileId === 'sample-danado') {
     return (
-      <div className="stack" style={{ placeItems: 'center', padding: 24 }}>
+      <div className="stack" style={{ placeItems: 'center', padding: 'var(--s-5)' }}>
         <p className="display" style={{ fontSize: '2rem' }}>
           ✕
         </p>
@@ -104,7 +105,7 @@ function FilePreview({ ev }: { ev: EvidenceRef }) {
   if (!url || ['unsupported', 'unreadable', 'too_large'].includes(ev.extraction))
     return (
       <div className="preview">
-        <p className="muted" style={{ padding: 16 }}>
+        <p className="muted" style={{ padding: 'var(--s-4)' }}>
           {url
             ? 'Sin vista previa para este archivo.'
             : ev.storagePath
@@ -117,7 +118,7 @@ function FilePreview({ ev }: { ev: EvidenceRef }) {
     <div className="preview">
       {ev.mimeType === 'application/pdf' ? (
         <object data={url} type="application/pdf" aria-label={`Vista previa de ${ev.fileName}`}>
-          <p style={{ padding: 16 }}>Tu navegador no muestra PDFs aquí. El archivo sigue seleccionado.</p>
+          <p style={{ padding: 'var(--s-4)' }}>Tu navegador no muestra PDFs aquí. El archivo sigue seleccionado.</p>
         </object>
       ) : (
         <img src={url} alt={`Vista previa de ${ev.fileName}`} />
@@ -252,7 +253,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     const r = await api.saveDraft(assignment.id, values, evidence, ME);
     setBusy(null);
     if (!r.ok) return setError(r.error);
-    setSavedAt(Date.now());
+    setSavedAt(clockNow());
     announce('Borrador guardado.');
   }
 
@@ -307,7 +308,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
               {FIELD_LABELS[k as keyof typeof FIELD_LABELS] ?? k}: {n}
             </p>
           ))}
-          <p className="small" style={{ marginTop: 6 }}>
+          <p className="small" style={{ marginTop: 'var(--s-2)' }}>
             Tu envío anterior se conserva en el historial. Corrige lo necesario y vuelve a enviar.
           </p>
         </Callout>
@@ -399,7 +400,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                 {ev ? (
                   <>
                     <Preview ev={ev} />
-                    <div className="row small" style={{ justifyContent: 'space-between' }}>
+                    <div className="file-meta small">
                       <span>
                         📎 {ev.fileName} · {(ev.sizeBytes / 1024).toFixed(0)} KB{ev.pages > 1 ? ` · ${ev.pages} páginas` : ''}
                       </span>
@@ -429,7 +430,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                   </>
                 ) : (
                   <div className="preview">
-                    <p className="muted" style={{ padding: 16 }}>
+                    <p className="muted" style={{ padding: 'var(--s-4)' }}>
                       Aquí verás tu archivo.
                     </p>
                   </div>
@@ -446,7 +447,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
           {fromSimulation && <SimBadge>Datos propuestos por simulación</SimBadge>}
         </div>
         {hasProposals && <p className="small muted">Cada dato indica de dónde salió. Si lo cambias, guardamos también lo que se propuso.</p>}
-        <div className="grid-2">
+        <div className="field-grid">
           {FIELD_KEYS.map((k) => {
             const v = values[k];
             const id = `f-${k}`;
@@ -503,7 +504,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
       {uncertain ? (
         <Callout tone="warn" title="No sabemos si tu envío llegó">
           <p>Simulamos un corte de conexión. Revisa el estado o reintenta: usamos la misma clave, así que no se duplicará.</p>
-          <div className="row" style={{ marginTop: 8 }}>
+          <div className="row" style={{ marginTop: 'var(--s-2)' }}>
             <Button kind="primary" onClick={checkStatus} loading={busy === 'check'}>
               Revisar estado
             </Button>

@@ -4,7 +4,7 @@ import { at, STAFF_REVIEWER } from '../../data/fixtures';
 import { isAwaitingMember, STATE_LABEL } from '../../domain/requests';
 import { formatDateInZone } from '../../domain/time';
 import type { AssignmentState, RequestKind } from '../../domain/types';
-import { Button, Callout, Field, PageHead, Pill } from '../../ui/components';
+import { Button, Callout, Field, PageHead, Pill, StatePill } from '../../ui/components';
 import { api } from '../../data/api';
 
 const KIND_LABEL: Record<RequestKind, string> = {
@@ -76,7 +76,7 @@ export function StaffRequests() {
                   {d.resourceIds.map((rid) => (
                     <div key={rid} className="small">
                       {s.resources.find((r) => r.id === rid)?.versions.at(-1)?.title}{' '}
-                      <button className="btn btn-ghost btn-small" onClick={async () => {
+                      <button className="link-button" onClick={async () => {
                           const r = await api.detachResource(d.id, rid);
                           announce(r.ok ? 'Recurso desvinculado.' : r.error);
                         }} aria-label={`quitar «${s.resources.find((r) => r.id === rid)?.versions.at(-1)?.title ?? 'recurso'}» de esta solicitud`}>
@@ -86,7 +86,7 @@ export function StaffRequests() {
                   ))}
                 </td>
                 <td>
-                  <div className="row" style={{ gap: 4 }}>
+                  <div className="row" style={{ gap: 'var(--s-1)' }}>
                     {Object.entries(counts(d.id)).map(([st, n]) => (
                       <Pill key={st} tone="neutral">
                         {STATE_LABEL[st as AssignmentState]}: {n}
@@ -132,7 +132,7 @@ export function StaffRequests() {
         }}
       >
         <h2 className="section-title">Nueva solicitud</h2>
-        <div className="grid-2">
+        <div className="field-grid">
           <Field id="rt" label="Título">
             <input id="rt" className="input" value={form.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
@@ -184,9 +184,9 @@ export function StaffRequests() {
           <input type="checkbox" checked={form.allowNotApplicable} onChange={(e) => set({ allowNotApplicable: e.target.checked })} />
           Admite «No aplica» con motivo
         </label>
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="stack">
           <legend style={{ fontWeight: 700 }}>Asignar a (explícito; sin reglas automáticas de elegibilidad)</legend>
-          <div className="grid-3" style={{ gap: 0 }}>
+          <div className="choice-grid">
             {members.map((p) => (
               <label key={p.id} className="checkbox-row">
                 <input
@@ -199,11 +199,11 @@ export function StaffRequests() {
             ))}
           </div>
         </fieldset>
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="stack">
           <legend style={{ fontWeight: 700 }}>Recursos vinculados</legend>
-          <div className="grid-3" style={{ gap: 0 }}>
+          <div className="choice-grid">
             {published.map((r) => (
-              <label key={r.id} className="checkbox-row small">
+              <label key={r.id} className="checkbox-row">
                 <input
                   type="checkbox"
                   checked={form.resourceIds.includes(r.id)}
@@ -269,7 +269,7 @@ function OpenAssignments() {
                     <td>{person?.preferredName ?? a.personId}</td>
                     <td>{def?.title ?? a.requestId}</td>
                     <td>
-                      <Pill tone="neutral">{STATE_LABEL[a.state]}</Pill>
+                      <StatePill state={a.state} />
                     </td>
                     <td>{formatDateInZone(a.dueAt, a.timeZone)}</td>
                     <td>

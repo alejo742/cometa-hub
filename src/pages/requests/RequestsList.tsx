@@ -6,6 +6,7 @@ import { latestRevision } from '../../data/selectors';
 import { isAwaitingMember, isAwaitingStaff, isOverdue } from '../../domain/requests';
 import { formatInZone, zoneLabel } from '../../domain/time';
 import { EmptyState, FilterTokens, PageHead, Pill, StatePill } from '../../ui/components';
+import { now as clockNow } from '../../data/clock';
 
 type Tab = 'todo' | 'waiting' | 'done';
 
@@ -46,7 +47,7 @@ export function RequestsList() {
               return (
                 <li key={a.id}>
                   <Link to={`/gestiones/${a.id}`} className="card card-link request-row">
-                    <div className="stack" style={{ gap: 4 }}>
+                    <div className="stack" style={{ gap: 'var(--s-1)' }}>
                       <strong style={{ fontSize: '1.1rem' }}>{def.title}</strong>
                       <span className="small muted">
                         {isAwaitingMember(a.state)
@@ -60,7 +61,7 @@ export function RequestsList() {
                       {draft && <span className="small">Borrador guardado</span>}
                     </div>
                     <div className="row">
-                      {isOverdue(a, Date.now()) && <Pill tone="warn">Venció</Pill>}
+                      {isOverdue(a, clockNow()) && <Pill tone="warn">Venció</Pill>}
                       <StatePill state={a.state} />
                     </div>
                   </Link>

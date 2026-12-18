@@ -13,7 +13,8 @@
     "qa": "node qa/journeys.mjs",
     "seed:gen": "tsx scripts/gen-seed.ts",
     "db:test": "supabase test db",
-    "qa:a11y": "node qa/a11y.mjs"
+    "qa:a11y": "node qa/a11y.mjs",
+    "qa:layout": "node qa/layout.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^5.1.0",

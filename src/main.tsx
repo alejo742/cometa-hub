@@ -23,7 +23,7 @@ const page = <K extends string>(load: () => Promise<Record<K, React.ComponentTyp
 
 function NotFound() {
   return (
-    <EmptyState title="Esta página no existe">
+    <EmptyState title="Esta página no existe" level="h1">
       <Link to="/">Ir a Mi espacio</Link>
     </EmptyState>
   );
@@ -34,7 +34,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     errorElement: (
       <div className="page">
-        <EmptyState title="Algo salió mal">
+        <EmptyState title="Algo salió mal" level="h1">
           <a href="/">Volver al inicio</a>
         </EmptyState>
       </div>

@@ -31,6 +31,13 @@ _Prototype + connected pilot. Last updated 2026-12-11._
   - axe-core and keyboard QA (`npm run qa:a11y`) and the accessibility fixes it found.
   - Checks: 36/36 unit, 125/125 journey QA, 38/38 a11y QA.
 
+- 2026-12-17 (`fix/layout-audit`): screen-by-screen layout pass with `npm run qa:layout` (21 screens/states × 5 widths).
+  - Fixed overflow: grid stacks, table `sr-only`, role switch, staff tables.
+  - Added a border/radius hierarchy and moved inline px spacing onto tokens.
+  - Shared edge for header, page and footer; `.field-grid` / `.choice-grid` for forms.
+  - Demo clock fixed to the fixtures' week.
+  - Checks: no overflow, 36/36 unit, 125/125 journeys, 38/38 a11y.
+
 ## Now
 - Alejandro: link your account (`select public.admin_link_user('<your email>', 'p-valeria', true);` in the SQL editor), then set the auth Site URL and redirect URLs in the Supabase dashboard.
 - Waiting for review of the motion and design choices (see DEVELOPMENT_REPORT §4).

@@ -7,6 +7,7 @@ import { findCommonSlots, type ParticipantAvailability, type ParticipantReport, 
 import { formatInZone, zoneAbbrev, zoneLabel } from '../domain/time';
 import type { MeetingRequest } from '../domain/types';
 import { Avatar, Button, Callout, Field, PageHead, Pill, SimBadge } from '../ui/components';
+import { now as clockNow } from '../data/clock';
 
 const COVERAGE_TEXT: Record<ParticipantReport['coverage'], string> = {
   complete: 'Disponibilidad conocida',
@@ -60,7 +61,7 @@ export function MeetingFinder() {
   });
 
   const outcome = useMemo(
-    () => (range ? findCommonSlots(inputs, { range, durationMinutes: duration, bufferMinutes: buffer, now: Date.now(), maxStalenessMinutes: 24 * 60, maxSlots: 10 }) : null),
+    () => (range ? findCommonSlots(inputs, { range, durationMinutes: duration, bufferMinutes: buffer, now: clockNow(), maxStalenessMinutes: 24 * 60, maxSlots: 10 }) : null),
     [JSON.stringify(inputs), range, duration, buffer],
   );
 
@@ -122,9 +123,9 @@ export function MeetingFinder() {
             <h2 id="who" className="section-title">
               Quiénes
             </h2>
-            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <fieldset>
               <legend className="sr-only">Participantes además de ti</legend>
-              <div className="grid-2" style={{ gap: 'var(--s-2)' }}>
+              <div className="choice-grid">
                 {candidates.map((pid) => {
                   const p = s.people.find((x) => x.id === pid)!;
                   return (
@@ -143,7 +144,7 @@ export function MeetingFinder() {
                 })}
               </div>
             </fieldset>
-            <div className="grid-2">
+            <div className="field-grid">
               <Field id="dur" label="Duración">
                 <select id="dur" className="select" value={duration} onChange={(e) => (setDuration(Number(e.target.value)), setSelected(null))}>
                   {[30, 45, 60, 90].map((d) => (
@@ -162,13 +163,14 @@ export function MeetingFinder() {
                   ))}
                 </select>
               </Field>
-              <Field id="from" label="Desde" hint={`Fechas en tu zona (${zoneLabel(me.timeZone)})`}>
+              <Field id="from" label="Desde">
                 <input id="from" className="input" type="date" value={from} onChange={(e) => (setFrom(e.target.value), setSelected(null))} aria-invalid={!rangeValid} />
               </Field>
               <Field id="to" label="Hasta" error={!rangeValid ? 'La fecha final debe ser igual o posterior a la inicial.' : undefined}>
                 <input id="to" className="input" type="date" value={to} onChange={(e) => (setTo(e.target.value), setSelected(null))} aria-invalid={!rangeValid} />
               </Field>
             </div>
+            <p className="small muted">Las fechas están en tu zona ({zoneLabel(me.timeZone)}).</p>
           </section>
 
           <section className="card stack" aria-labelledby="slots" aria-live="polite">
@@ -184,7 +186,7 @@ export function MeetingFinder() {
             {outcome?.kind === 'no-common-time' && (
               <div className="stack">
                 <Callout title="No encontramos un horario común">
-                  <ul style={{ margin: '6px 0 0', paddingLeft: '1.2em' }}>
+                  <ul style={{ margin: 'var(--s-2) 0 0', paddingLeft: '1.2em' }}>
                     {outcome.suggestions.map((sg) => (
                       <li key={sg}>{sg}</li>
                     ))}
@@ -228,9 +230,9 @@ export function MeetingFinder() {
                               <span className="zone">
                                 {zoneLabel(z)} · {zoneAbbrev(sl.start, z)}
                               </span>
+                              <span className="date">{formatInZone(sl.start, z, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                               <span className="time">
-                                {formatInZone(sl.start, z, { weekday: 'short', day: 'numeric', month: 'short' })} · {formatInZone(sl.start, z, { hour: '2-digit', minute: '2-digit' })}–
-                                {formatInZone(sl.end, z, { hour: '2-digit', minute: '2-digit' })}
+                                {formatInZone(sl.start, z, { hour: '2-digit', minute: '2-digit' })}–{formatInZone(sl.end, z, { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </span>
                           ))}
@@ -290,7 +292,7 @@ export function MeetingFinder() {
                         <div>
                           <strong>{p.personId === ME ? 'Tú' : p.displayName}</strong>
                           <p className="small muted">
-                            {p.timeZone} · {zoneAbbrev(Date.now(), p.timeZone)}
+                            {p.timeZone} · {zoneAbbrev(clockNow(), p.timeZone)}
                           </p>
                         </div>
                       </div>

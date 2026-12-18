@@ -5,10 +5,11 @@ import { ME } from '../data/fixtures';
 import { isAwaitingMember } from '../domain/requests';
 import { formatInZone } from '../domain/time';
 import type { Resource } from '../domain/types';
-import { EmptyState, Field, FilterTokens, PageHead, Pill } from '../ui/components';
+import { EmptyState, Field, PageHead, Pill } from '../ui/components';
+import { todayIso } from '../data/clock';
 
 const KIND_LABEL = { policy: 'Política', guide: 'Guía', booking: 'Citas', recording: 'Grabación' } as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayIso;
 
 function normalize(t: string) {
   return t
@@ -50,17 +51,25 @@ export function ResourcesList() {
         <Field id="rq" label="Buscar recursos">
           <input id="rq" className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej.: comprobante, vivienda, CV" />
         </Field>
-        <div className="row">
-          <FilterTokens label="Audiencia" value={audience} onChange={setAudience} options={audiences.map((a) => ({ value: a, label: a === 'todas' ? 'Todas las audiencias' : a }))} />
+        <div className="field-grid filters">
+          <Field id="audience" label="Audiencia">
+            <select id="audience" className="select" value={audience} onChange={(e) => setAudience(e.target.value)}>
+              {audiences.map((a) => (
+                <option key={a} value={a}>
+                  {a === 'todas' ? 'Todas las audiencias' : a}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="topic" label="Tema">
+            <select id="topic" className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <option value="">Todos los temas</option>
+              {topics.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </Field>
         </div>
-        <Field id="topic" label="Tema">
-          <select id="topic" className="select" value={topic} onChange={(e) => setTopic(e.target.value)} style={{ maxWidth: 320 }}>
-            <option value="">Todos los temas</option>
-            {topics.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </Field>
         <p className="small muted" aria-live="polite">
           {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
         </p>
@@ -75,7 +84,7 @@ export function ResourcesList() {
             const overdue = v.reviewBy < today();
             return (
               <li key={r.id}>
-                <Link to={`/recursos/${r.id}`} className="card card-link stack" style={{ height: '100%' }}>
+                <Link to={`/recursos/${r.id}`} className="card card-link stack" style={{ height: '100%', alignContent: 'start' }}>
                   <div className="row">
                     <Pill>{KIND_LABEL[r.kind]}</Pill>
                     {r.restricted && <Pill tone="neutral">Reservado</Pill>}
@@ -119,7 +128,7 @@ export function ResourceDetail() {
 
   return (
     <div className="stack-lg">
-      <p className="small">{fromAssignment ? <Link to={`/gestiones/${fromAssignment.id}`}>← Volver a «{fromDef?.title}»</Link> : <Link to="/recursos">← Recursos</Link>}</p>
+      <p className="small crumb">{fromAssignment ? <Link to={`/gestiones/${fromAssignment.id}`}>← Volver a «{fromDef?.title}»</Link> : <Link to="/recursos">← Recursos</Link>}</p>
       <PageHead eyebrow={KIND_LABEL[r.kind]} title={v.title} lede={v.summary} />
       <div className="split">
         <article className="card stack">
@@ -146,7 +155,7 @@ export function ResourceDetail() {
               <a href={v.externalUrl} target="_blank" rel="noreferrer noopener" className="btn btn-secondary">
                 Abrir enlace externo ↗
               </a>
-              <span className="small muted" style={{ display: 'block', marginTop: 6 }}>
+              <span className="small muted" style={{ display: 'block', marginTop: 'var(--s-2)' }}>
                 Abrir este enlace no completa ninguna gestión.
               </span>
             </p>

@@ -203,7 +203,7 @@ async function run(name, viewport, reducedMotion) {
     check(P('J3 topic filter shows Lucía'), await page.locator('.mentor-card', { hasText: 'Lucía' }).isVisible());
     await page.getByRole('button', { name: 'Todos', exact: true }).click();
     const mateo = page.locator('.mentor-card', { hasText: 'Mateo' });
-    check(P('J3 capacity-full mentor cannot be requested'), (await waitVisible(mateo.getByText('Cupo completo por ahora'))) && (await mateo.getByRole('button', { name: 'Pedir ayuda' }).isDisabled()));
+    check(P('J3 capacity-full mentor cannot be requested'), (await waitVisible(mateo.getByText('Sin cupo por ahora'))) && (await mateo.getByRole('button', { name: 'Pedir ayuda' }).isDisabled()));
     const lucia = page.locator('.mentor-card', { hasText: 'Lucía' });
     await lucia.getByRole('button', { name: 'Pedir ayuda' }).click();
     await lucia.locator('textarea').fill('Quiero preparar mi primera entrevista técnica.');

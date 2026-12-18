@@ -30,10 +30,11 @@ function MentorCard({ offer, myTopics }: { offer: MentorOffer; myTopics: string[
     <li className="card mentor-card stack" data-open={open || undefined}>
       <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
         <Avatar person={person} orbit={open && v === 'a'} />
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+        <div className="stack" style={{ gap: 'var(--s-1)', minWidth: 0 }}>
           <strong style={{ fontSize: '1.1rem' }}>{person.preferredName}</strong>
           <span className="small muted">
-            {membership?.cohort} · {person.currentCity} · {zoneLabel(person.timeZone)}
+            {membership?.cohort} · {person.currentCity}
+            {!person.currentCity.includes(zoneLabel(person.timeZone)) && ` · hora de ${zoneLabel(person.timeZone)}`}
           </span>
         </div>
       </div>
@@ -54,8 +55,14 @@ function MentorCard({ offer, myTopics }: { offer: MentorOffer; myTopics: string[
       <p className="small muted">
         {offer.format} · {offer.languages.join(', ')}
       </p>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        {full ? <Pill tone="neutral">Cupo completo por ahora</Pill> : <Pill tone="done">{offer.capacity - offer.activeMentees} cupos</Pill>}
+      <div className="row mentor-actions">
+        {full ? (
+          <Pill tone="neutral">Sin cupo por ahora</Pill>
+        ) : (
+          <Pill tone="done">
+            {offer.capacity - offer.activeMentees} {offer.capacity - offer.activeMentees === 1 ? 'cupo' : 'cupos'}
+          </Pill>
+        )}
         {existing ? (
           <Pill tone={MR_TONE[existing.state]}>{MR_LABEL[existing.state]}</Pill>
         ) : (
@@ -158,7 +165,7 @@ export function Community() {
       {filtered.length === 0 ? (
         <EmptyState title="Nadie con ese tema todavía">Prueba otro tema o escribe menos palabras.</EmptyState>
       ) : (
-        <ul className="grid-3 list">
+        <ul className="mentor-grid list">
           {filtered.map((o) => (
             <MentorCard key={o.id} offer={o} myTopics={profile.topics} />
           ))}
@@ -179,7 +186,7 @@ export function Community() {
                 const meeting = r.meetingRequestId ? s.meetingRequests.find((m) => m.id === r.meetingRequestId) : undefined;
                 const me = s.people.find((p) => p.id === ME)!;
                 return (
-                  <li key={r.id} className="card-flat stack" style={{ gap: 6 }}>
+                  <li key={r.id} className="card-flat stack" style={{ gap: 'var(--s-2)' }}>
                     <div className="row" style={{ justifyContent: 'space-between' }}>
                       <strong>
                         {personName(s, offer.personId)} · {r.topic}

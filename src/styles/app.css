@@ -37,13 +37,21 @@ h4 {
   margin: 0;
   line-height: 1.05;
 }
-p {
+p,
+dl,
+dd,
+figure {
   margin: 0;
 }
 :focus-visible {
   outline: 3px solid var(--c-focus);
   outline-offset: 3px;
   border-radius: 6px;
+}
+/* Headings and panels that receive focus only programmatically (after navigation or a status
+   change) are announced, not operated, so they don't draw a ring. */
+[tabindex='-1']:focus {
+  outline: none;
 }
 .sr-only {
   position: absolute !important;
@@ -88,6 +96,9 @@ p {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.eyebrow + :is(h1, h2, .page-title, .greeting) {
+  margin-top: var(--s-2);
+}
 .muted {
   color: var(--c-muted);
 }
@@ -120,6 +131,8 @@ p {
 }
 .role-switch fieldset {
   display: flex;
+  flex: none;
+  min-width: max-content; /* never squeeze the two options; the label text wraps instead */
   border: var(--b-small) solid var(--c-black);
   border-radius: 999px;
   padding: 2px;
@@ -215,6 +228,15 @@ p {
   overflow-x: auto;
   scrollbar-width: none;
 }
+@media (max-width: 640px) {
+  /* The tabs scroll sideways on phones: fade the edge so cut-off tabs read as "more". */
+  .main-nav {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .main-nav .nav-list {
+    padding-right: 40px;
+  }
+}
 .main-nav::-webkit-scrollbar {
   display: none;
 }
@@ -283,7 +305,8 @@ p {
 
 /* ------------------------------------------------------------ layout */
 .page {
-  max-width: 1240px;
+  /* 1240px of content, like the header and footer; padding sits outside it so all three align. */
+  max-width: calc(1240px + 2 * var(--s-5));
   margin: 0 auto;
   padding: var(--s-6) var(--s-5) var(--s-8);
 }
@@ -294,6 +317,25 @@ p {
   justify-content: space-between;
   gap: var(--s-4);
   margin-bottom: var(--s-6);
+}
+/* Inside a stack the stack's gap already spaces the head; don't add a second gap. */
+:is(.stack, .stack-lg) > .page-head {
+  margin-bottom: 0;
+}
+.crumb {
+  /* A back link belongs to the page head: sit closer than a section gap. */
+  margin-bottom: calc(var(--s-3) - var(--s-6));
+}
+.page-meta {
+  margin-top: var(--s-3);
+  gap: var(--s-2);
+}
+.file-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+  overflow-wrap: anywhere;
 }
 .page-title {
   font-family: var(--f-display);
@@ -310,10 +352,12 @@ p {
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* children may shrink; wide tables scroll inside .table-wrap */
   gap: var(--s-4);
 }
 .stack-lg {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
 }
 .row {
@@ -331,6 +375,22 @@ p {
   display: grid;
   gap: var(--s-4);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.filters {
+  max-width: 720px;
+}
+.field-grid {
+  /* Form fields side by side when there's room (cards are narrower than the page). */
+  display: grid;
+  gap: var(--s-4) var(--s-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+}
+.choice-grid {
+  /* Checkbox/radio rows in columns; the 44px rows are the spacing. */
+  display: grid;
+  gap: 0 var(--s-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
 }
 .split {
   display: grid;
@@ -350,6 +410,12 @@ p {
   border: var(--b-small) solid var(--c-black);
   border-radius: var(--r-tiny);
   padding: var(--s-5);
+}
+/* A card nested in a card is a sub-item: lighter frame, tighter corner (see tokens). */
+.card .card {
+  border-width: var(--b-line);
+  border-radius: var(--r-inner);
+  padding: var(--s-4);
 }
 .card-flat {
   background: var(--c-snow);
@@ -379,6 +445,9 @@ p {
   transition:
     transform var(--m-feedback) var(--ease-out),
     box-shadow var(--m-feedback) var(--ease-out);
+}
+.card-link.stack {
+  display: grid; /* keep the stack's gaps on linked cards */
 }
 .card-link:hover,
 .card-link:focus-visible {
@@ -500,7 +569,7 @@ p {
 .btn .spinner {
   width: 1em;
   height: 1em;
-  border: 2px solid currentColor;
+  border: var(--b-line) solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -522,7 +591,7 @@ p {
   align-items: center;
   gap: 0.35em;
   padding: 0.1em 0.7em;
-  border: 2px solid var(--c-black);
+  border: var(--b-line) solid var(--c-black);
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
@@ -588,7 +657,7 @@ p {
   min-height: 44px;
   padding: var(--s-2) var(--s-3);
   border: var(--b-small) solid var(--c-black);
-  border-radius: 12px;
+  border-radius: var(--r-inner);
   background: var(--c-white);
 }
 .textarea {
@@ -617,6 +686,20 @@ p {
   font-size: 0.78rem;
   color: var(--c-warning-ink);
 }
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+}
+/* Radio/checkbox groups: the 44px rows are the touch target, so no extra gap between them. */
+.choices {
+  display: grid;
+  gap: 0;
+}
 .checkbox-row {
   display: flex;
   align-items: center;
@@ -624,14 +707,15 @@ p {
   min-height: 44px;
 }
 .checkbox-row input {
+  flex: none; /* never shrink beside a long label */
   width: 20px;
   height: 20px;
   accent-color: var(--c-black);
 }
 .callout {
-  border-radius: 12px;
+  border-radius: var(--r-inner);
   padding: var(--s-3) var(--s-4);
-  border: 2px solid var(--c-black);
+  border: var(--b-line) solid var(--c-black);
   background: var(--c-snow);
 }
 .callout[data-tone='error'] {
@@ -658,9 +742,13 @@ p {
 .tokens {
   position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* one row; scrolls sideways when it doesn't fit */
+  justify-self: start; /* hug the options instead of stretching in a grid */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: var(--s-1);
-  padding: 4px;
+  padding: var(--s-1);
   border: var(--b-small) solid var(--c-black);
   border-radius: 999px;
   background: var(--c-white);
@@ -679,6 +767,13 @@ p {
 .tokens button[aria-pressed='true'] {
   font-weight: 700;
 }
+.tokens button {
+  white-space: nowrap;
+  flex: none;
+}
+.tokens button:focus-visible {
+  outline-offset: -3px; /* inside the scroller, so its edge can't clip the ring */
+}
 .tokens-indicator {
   position: absolute;
   top: 0;
@@ -686,7 +781,7 @@ p {
   height: 38px;
   border-radius: 999px;
   background: var(--c-yellow);
-  border: 2px solid var(--c-black);
+  border: var(--b-line) solid var(--c-black);
   pointer-events: none;
 }
 .tokens[data-variant='a'] .tokens-indicator {
@@ -738,7 +833,7 @@ p {
   font-family: var(--f-display);
   text-transform: uppercase;
   font-size: clamp(3rem, 10vw, 7.5rem);
-  line-height: 0.86;
+  line-height: 0.92;
   font-weight: 400;
 }
 .greeting .accent {
@@ -748,6 +843,8 @@ p {
   border: var(--b-small) solid var(--c-black);
   border-radius: 0.2em;
   transform: rotate(-2deg);
+  max-width: 100%;
+  margin-top: 0.1em;
 }
 .greeting-sub {
   font-family: var(--f-serif);
@@ -780,7 +877,7 @@ p {
   grid-template-columns: auto 1fr;
   gap: var(--s-3);
   padding: var(--s-3) 0;
-  border-top: 2px solid var(--c-black);
+  border-top: var(--b-line) solid var(--c-black);
 }
 .action-list li::before {
   content: counter(act, decimal-leading-zero);
@@ -791,6 +888,14 @@ p {
 .action-list a {
   font-weight: 700;
 }
+.recent-item {
+  display: grid;
+  gap: var(--s-1);
+}
+.recent-item + .recent-item {
+  padding-top: var(--s-3);
+  border-top: var(--b-hair) solid var(--c-hairline);
+}
 .planet {
   position: absolute;
   width: 64px;
@@ -798,8 +903,13 @@ p {
   border-radius: 50%;
   border: var(--b-small) solid var(--c-black);
   background: var(--c-yellow);
-  right: -18px;
-  top: -22px;
+  /* Inside the card's right edge so the ring never widens the page. */
+  right: 22px;
+  top: -26px;
+}
+/* Reserve the planet's corner so it never covers the state pills. */
+.next-action > .row:first-of-type {
+  padding-right: 72px;
 }
 .planet::after {
   content: '';
@@ -825,13 +935,15 @@ p {
   align-items: center;
 }
 .table-wrap {
+  position: relative; /* contains absolutely positioned .sr-only text so it can't widen the page */
   overflow-x: auto;
   border: var(--b-small) solid var(--c-black);
-  border-radius: 12px;
+  border-radius: var(--r-tiny);
   background: var(--c-white);
 }
 table.compact {
   width: 100%;
+  min-width: 720px; /* columns stay readable; narrow screens scroll inside .table-wrap */
   border-collapse: collapse;
   font-size: 0.9rem;
 }
@@ -839,10 +951,51 @@ table.compact th,
 table.compact td {
   text-align: left;
   padding: var(--s-2) var(--s-3);
-  border-bottom: 1px solid #ddd;
-  vertical-align: top;
+  border-bottom: var(--b-hair) solid var(--c-hairline);
+  vertical-align: middle; /* text lines up with the pills and buttons in the same row */
+}
+/* Tables inside a narrow column fit it instead of scrolling. */
+table.compact.fit {
+  min-width: 0;
+}
+table.compact.fit th {
+  white-space: normal;
+}
+/* On phones a fitted table becomes one block per row, each cell labelled from data-label. */
+@media (max-width: 640px) {
+  table.compact.fit,
+  table.compact.fit :is(tbody, tr, th, td) {
+    display: block;
+    width: 100%;
+  }
+  table.compact.fit thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.compact.fit tr {
+    border-bottom: var(--b-hair) solid var(--c-hairline);
+    padding: var(--s-2) 0;
+  }
+  table.compact.fit :is(th, td) {
+    border: 0;
+    padding: var(--s-1) var(--s-3);
+  }
+  table.compact.fit td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--c-muted);
+  }
+}
+table.compact :is(.input, .select) {
+  width: 100%;
+  min-width: 0;
 }
 table.compact th {
+  white-space: nowrap;
   background: var(--c-snow);
   font-size: 0.78rem;
   text-transform: uppercase;
@@ -851,6 +1004,7 @@ table.compact th {
 table.compact tr:last-child td {
   border-bottom: 0;
 }
+table.compact th.num,
 table.compact td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -862,7 +1016,7 @@ table.compact td.num {
   list-style: none;
   padding: 0;
   margin: 0;
-  border-left: 3px solid var(--c-black);
+  border-left: var(--b-line) solid var(--c-black);
 }
 .timeline li {
   position: relative;
@@ -877,7 +1031,7 @@ table.compact td.num {
   height: 13px;
   border-radius: 50%;
   background: var(--c-white);
-  border: 3px solid var(--c-black);
+  border: var(--b-line) solid var(--c-black);
 }
 .timeline li.marker-target::before {
   background: var(--c-green);
@@ -925,7 +1079,7 @@ table.compact td.num {
 }
 .preview {
   border: var(--b-small) solid var(--c-black);
-  border-radius: 12px;
+  border-radius: var(--r-inner);
   background: var(--c-snow);
   min-height: 220px;
   display: grid;
@@ -1076,6 +1230,21 @@ table.compact td.num {
     opacity: 1;
   }
 }
+.mentor-grid {
+  display: grid;
+  gap: var(--s-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.mentor-card {
+  display: flex;
+  flex-direction: column;
+}
+/* Pin each card's capacity + action row to the bottom so rows of cards line up. */
+.mentor-actions {
+  margin-top: auto;
+  min-height: 36px; /* same height whether it holds a button or only pills */
+  justify-content: space-between;
+}
 .mentor-card[data-open='true'] {
   box-shadow: var(--shadow-offset);
 }
@@ -1108,8 +1277,8 @@ table.compact td.num {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
-  border: var(--b-small) solid var(--c-black);
-  border-radius: 12px;
+  border: var(--b-line) solid var(--c-black);
+  border-radius: var(--r-inner);
   background: var(--c-white);
   padding: 0;
   overflow: hidden;
@@ -1122,11 +1291,19 @@ table.compact td.num {
   display: grid;
 }
 .slot > span + span {
-  border-left: 2px dashed var(--c-black);
+  border-left: var(--b-line) dashed var(--c-black);
 }
 .slot .zone {
   font-size: 0.75rem;
   color: var(--c-muted);
+}
+.slot .date {
+  font-size: 0.875rem;
+}
+.slot :is(.zone, .date, .time) {
+  white-space: nowrap; /* each line wraps as a unit, never mid-time */
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .slot .time {
   font-weight: 700;
@@ -1169,7 +1346,7 @@ table.compact td.num {
 .coverage-bar {
   height: 10px;
   border-radius: 999px;
-  border: 2px solid var(--c-black);
+  border: var(--b-line) solid var(--c-black);
   background: repeating-linear-gradient(45deg, #ddd 0 4px, #fff 4px 8px);
   overflow: hidden;
 }
@@ -1179,8 +1356,8 @@ table.compact td.num {
   background: var(--c-black);
 }
 .connect-disabled {
-  border: 2px dashed var(--c-charcoal);
-  border-radius: 12px;
+  border: var(--b-line) dashed var(--c-charcoal);
+  border-radius: var(--r-inner);
   padding: var(--s-3) var(--s-4);
   color: var(--c-neutral-dark);
   background: repeating-linear-gradient(-45deg, #fafafa 0 8px, #f0f0f0 8px 16px);
@@ -1198,8 +1375,8 @@ table.compact td.num {
   }
 }
 .diff > div {
-  border: 2px solid var(--c-black);
-  border-radius: 10px;
+  border: var(--b-line) solid var(--c-black);
+  border-radius: var(--r-inner);
   padding: var(--s-3);
 }
 .diff .before {
@@ -1220,7 +1397,7 @@ table.compact td.num {
 
 /* ------------------------------------------------------------ skeleton / loading */
 .skeleton {
-  border-radius: 8px;
+  border-radius: var(--r-inner);
   background: linear-gradient(90deg, #eee, #f7f7f7, #eee);
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
@@ -1251,7 +1428,7 @@ table.compact td.num {
 }
 .kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--s-1) var(--s-4);
   font-size: 0.92rem;
 }
@@ -1260,10 +1437,20 @@ table.compact td.num {
 }
 .kv dd {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .kv {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .kv dd {
+    margin-bottom: var(--s-2);
+  }
 }
 .member-preview {
-  border: 2px dashed var(--c-black);
-  border-radius: 12px;
+  border: var(--b-line) dashed var(--c-black);
+  border-radius: var(--r-inner);
   padding: var(--s-4);
   background: var(--c-paper);
 }
@@ -1286,8 +1473,8 @@ table.compact td.num {
 .lab-stage {
   position: relative;
   min-height: 180px;
-  border: 2px solid var(--c-black);
-  border-radius: 12px;
+  border: var(--b-line) solid var(--c-black);
+  border-radius: var(--r-inner);
   background: var(--c-snow);
   padding: var(--s-4);
   display: grid;
@@ -1358,6 +1545,17 @@ table.compact td.num {
   min-width: 0;
   max-width: 100%;
 }
+.dropzone input[type='file']::file-selector-button {
+  margin-right: var(--s-3);
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  border: var(--b-line) solid var(--c-black);
+  border-radius: 999px;
+  background: var(--c-white);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 .dropzone input[type='file'] {
   width: 100%;
 }
@@ -1379,20 +1577,6 @@ table.compact td.num {
 .greeting,
 .page-title {
   overflow-wrap: anywhere;
-}
-.greeting .accent {
-  max-width: 100%;
-}
-/* Keep the decorative planet (and its ring) inside the card so it never widens the page. */
-.next-action .planet {
-  right: 22px;
-  top: -26px;
-}
-.greeting {
-  line-height: 0.92;
-}
-.greeting .accent {
-  margin-top: 0.1em;
 }
 
 /* ------------------------------------------------------------ connected mode & sign-in */

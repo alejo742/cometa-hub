@@ -33,6 +33,7 @@ import type {
   SubmissionRevision,
 } from '../domain/types';
 import type { Interval } from '../domain/meetings';
+import { now as clockNow } from './clock';
 
 export interface AppState {
   schema: 1;
@@ -61,7 +62,7 @@ export interface AppState {
   reminderPreviews: { id: string; assignmentId: string; text: string; at: number }[];
 }
 
-export function initialState(now = Date.now()): AppState {
+export function initialState(now = clockNow()): AppState {
   return structuredClone({
     schema: 1 as const,
     people: fx.people,
@@ -103,7 +104,7 @@ export class Repository {
   private listeners = new Set<() => void>();
   constructor(
     initial: AppState,
-    private readonly clock: () => number = Date.now,
+    private readonly clock: () => number = clockNow,
   ) {
     this.state = initial;
   }

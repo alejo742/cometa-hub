@@ -67,7 +67,8 @@ export function Avatar({ person, orbit = false }: { person?: Person; orbit?: boo
   );
 }
 
-export function PageHead({ eyebrow, title, lede, children }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode }) {
+/** `meta` sits under the title (status pills); `children` sit on the right (page actions). */
+export function PageHead({ eyebrow, title, lede, meta, children }: { eyebrow?: string; title: string; lede?: ReactNode; meta?: ReactNode; children?: ReactNode }) {
   return (
     <header className="page-head">
       <div>
@@ -76,6 +77,7 @@ export function PageHead({ eyebrow, title, lede, children }: { eyebrow?: string;
           {title}
         </h1>
         {lede && <p className="page-lede">{lede}</p>}
+        {meta && <div className="row page-meta">{meta}</div>}
       </div>
       {children}
     </header>
@@ -91,12 +93,13 @@ export function Callout({ tone, title, children }: { tone?: 'error' | 'warn' | '
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, children, level = 'p' }: { title: string; children?: ReactNode; level?: 'p' | 'h1' | 'h2' }) {
+  const Title = level;
   return (
     <div className="card-flat stack" style={{ textAlign: 'center', padding: 'var(--s-6)' }}>
-      <p className="display" style={{ fontSize: '1.6rem' }}>
+      <Title className="display" style={{ fontSize: '1.6rem' }}>
         {title}
-      </p>
+      </Title>
       {children && <div className="muted">{children}</div>}
     </div>
   );
