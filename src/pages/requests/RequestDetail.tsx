@@ -12,6 +12,7 @@ import { Button, ButtonLink, Callout, EmptyState, Field, PageHead, Pill, StatePi
 import { EvidenceForm } from './EvidenceForm';
 import { History } from './History';
 import { api } from '../../data/api';
+import { now as clockNow } from '../../data/clock';
 
 export function RequestDetail() {
   const { assignmentId = '' } = useParams();
@@ -48,15 +49,20 @@ export function RequestDetail() {
 
   return (
     <div className="stack-lg">
-      <p className="small">
+      <p className="small crumb">
         <Link to="/gestiones">← Mis gestiones</Link>
       </p>
-      <PageHead eyebrow={benefit ? `Beneficio: ${benefit.label}` : 'Gestión'} title={def.title} lede={def.description}>
-        <div className="stack" style={{ justifyItems: 'end', gap: 6 }}>
-          <StatePill state={a.state} />
-          {isOverdue(a, Date.now()) && <Pill tone="warn">Venció</Pill>}
-        </div>
-      </PageHead>
+      <PageHead
+        eyebrow={benefit ? `Beneficio: ${benefit.label}` : 'Gestión'}
+        title={def.title}
+        lede={def.description}
+        meta={
+          <>
+            <StatePill state={a.state} />
+            {isOverdue(a, clockNow()) && <Pill tone="warn">Venció</Pill>}
+          </>
+        }
+      />
 
       <div className="split">
         <div className="stack-lg">
@@ -173,7 +179,7 @@ function ResponseForm({ assignmentId, capacity, onSubmitted }: { assignmentId: s
           Cupos: {capacity.seats - capacity.taken} de {capacity.seats} disponibles{full ? ' · lista de espera' : ''}.
         </p>
       )}
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
+      <fieldset className="choices">
         <legend className="sr-only">Tu respuesta</legend>
         {(['yes', 'no'] as const).map((v) => (
           <label key={v} className="checkbox-row">
@@ -218,7 +224,7 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
       <h2 id="cond" className="section-title">
         ¿Cambió tu información?
       </h2>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
+      <fieldset className="choices">
         <legend className="sr-only">Elige una opción</legend>
         <label className="checkbox-row">
           <input type="radio" name="cond" checked={mode === 'changed'} onChange={() => setMode('changed')} />

@@ -40,6 +40,12 @@ function Nav({ items }: { items: NavItem[] }) {
     const measure = () => {
       const el = list.current?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
       setBox(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+      // On phones the tabs scroll sideways: bring the active one into view (horizontal only).
+      const scroller = list.current?.parentElement;
+      if (el && scroller && scroller.scrollWidth > scroller.clientWidth) {
+        const left = el.offsetLeft - scroller.scrollLeft;
+        if (left < 0 || left + el.offsetWidth > scroller.clientWidth - 40) scroller.scrollLeft = el.offsetLeft - 16;
+      }
     };
     measure();
     window.addEventListener('resize', measure);

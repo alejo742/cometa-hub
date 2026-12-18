@@ -143,11 +143,11 @@ function ExperimentCard({ exp }: { exp: Experiment }) {
           <dt>Nombre estable</dt>
           <dd className="mono">{exp.id}</dd>
         </dl>
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="stack">
           <legend style={{ fontWeight: 700 }}>Variante</legend>
           {(['a', 'b'] as VariantKey[]).map((k) => (
             <label key={k} className="checkbox-row" style={{ alignItems: 'start' }}>
-              <input type="radio" name={`v-${exp.id}`} checked={pref.variant === k} onChange={() => (update({ variant: k }), setReplay((r) => r + 1))} style={{ marginTop: 3 }} />
+              <input type="radio" name={`v-${exp.id}`} checked={pref.variant === k} onChange={() => (update({ variant: k }), setReplay((r) => r + 1))} style={{ marginTop: 'var(--s-1)' }} />
               <span>
                 <strong>
                   {k.toUpperCase()} · {exp.variants[k].name}
@@ -170,7 +170,7 @@ function ExperimentCard({ exp }: { exp: Experiment }) {
           {resolvedIntensity === 'reduced' && <span className="small muted">Movimiento reducido activo: ves la alternativa estática.</span>}
           {pref.review === 'remove' && <span className="small muted">Marcado para quitar: se muestra sin animación.</span>}
         </div>
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="stack">
           <legend style={{ fontWeight: 700 }}>Tu decisión</legend>
           <div className="review-buttons">
             {(['keep', 'change', 'remove'] as ReviewState[]).map((r) => (

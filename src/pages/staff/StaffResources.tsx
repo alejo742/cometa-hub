@@ -4,8 +4,9 @@ import { simulateLatency, useApp, useAppState } from '../../app/AppContext';
 import type { Resource, ResourceDraft } from '../../domain/types';
 import { Button, Callout, EmptyState, Field, PageHead, Pill } from '../../ui/components';
 import { api } from '../../data/api';
+import { todayIso } from '../../data/clock';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayIso;
 const AUDIENCES = ['Toda la comunidad', 'Toda la comunidad estudiantil', 'Becarios con beneficio de libros', 'Becarios con beneficio de viaje', 'Becarios en EE. UU.', 'Estudiantes en EE. UU.'];
 
 export function StaffResourcesList() {
@@ -144,7 +145,7 @@ export function StaffResourceEditor() {
 
   return (
     <div className="stack-lg">
-      <p className="small">
+      <p className="small crumb">
         <Link to="/staff/recursos">← Recursos</Link>
       </p>
       <PageHead eyebrow={isNew ? 'Nuevo recurso' : `Editando · publicada v${current?.version ?? '—'}`} title={d.title || 'Sin título'} />
@@ -165,7 +166,7 @@ export function StaffResourceEditor() {
           <Field id="rb" label="Contenido" hint="Separa párrafos con una línea en blanco.">
             <textarea id="rb" className="textarea" style={{ minHeight: 200 }} value={d.body} onChange={(e) => set({ body: e.target.value })} />
           </Field>
-          <div className="grid-2">
+          <div className="field-grid">
             <Field id="ro" label="Responsable">
               <input id="ro" className="input" value={d.owner} onChange={(e) => set({ owner: e.target.value })} />
             </Field>
@@ -179,11 +180,11 @@ export function StaffResourceEditor() {
               <input id="ru" className="input" type="url" value={d.externalUrl ?? ''} onChange={(e) => set({ externalUrl: e.target.value })} />
             </Field>
           </div>
-          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+          <fieldset className="stack">
             <legend style={{ fontWeight: 700 }}>Audiencia</legend>
-            <div className="grid-2" style={{ gap: 0 }}>
+            <div className="choice-grid">
               {AUDIENCES.map((a) => (
-                <label key={a} className="checkbox-row small">
+                <label key={a} className="checkbox-row">
                   <input type="checkbox" checked={d.audiences.includes(a)} onChange={(e) => set({ audiences: e.target.checked ? [...d.audiences, a] : d.audiences.filter((x) => x !== a) })} />
                   {a}
                 </label>

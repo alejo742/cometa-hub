@@ -6,6 +6,7 @@ import { formatMoney, parseMajorToMinor, SUPPORTED_CURRENCIES, totalsByCurrency,
 import type { BenefitDefinition, EvidenceRequirement, FieldDefinition, FundingMode } from '../../domain/types';
 import { Button, Callout, Field, PageHead, Pill } from '../../ui/components';
 import { api } from '../../data/api';
+import { todayIso } from '../../data/clock';
 
 const MODE_LABEL: Record<FundingMode, string> = {
   advance_with_evidence: 'Adelanto, luego evidencia',
@@ -57,7 +58,7 @@ function NewBenefitForm() {
     >
       <h2 className="section-title">Nueva categoría de beneficio</h2>
       <p className="small muted">Ejemplo sintético para probar: «Congresos académicos», reembolso por evento.</p>
-      <div className="grid-2">
+      <div className="field-grid">
         <Field id="bcode" label="Código">
           <input id="bcode" className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CONGRESO" />
         </Field>
@@ -90,7 +91,7 @@ function NewBenefitForm() {
         <Callout>Esta categoría no pide evidencia. Solo se registran asignaciones y pagos.</Callout>
       ) : (
         <>
-          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+          <fieldset className="stack">
             <legend style={{ fontWeight: 700 }}>Evidencia requerida</legend>
             {evidence.map((ev, i) => (
               <div key={ev.id} className="row">
@@ -101,7 +102,7 @@ function NewBenefitForm() {
                   value={ev.label}
                   onChange={(e) => setEvidence((xs) => xs.map((x) => (x.id === ev.id ? { ...x, label: e.target.value } : x)))}
                 />
-                <label className="checkbox-row small">
+                <label className="checkbox-row">
                   <input type="checkbox" checked={ev.required} onChange={(e) => setEvidence((xs) => xs.map((x) => (x.id === ev.id ? { ...x, required: e.target.checked } : x)))} />
                   Obligatoria
                 </label>
@@ -116,7 +117,7 @@ function NewBenefitForm() {
               </Button>
             </div>
           </fieldset>
-          <fieldset className="row" style={{ border: 0, padding: 0, margin: 0 }}>
+          <fieldset className="row">
             <legend style={{ fontWeight: 700 }}>Datos que se piden</legend>
             {STANDARD_FIELDS.map((f) => (
               <label key={f.key} className="checkbox-row">
@@ -165,7 +166,7 @@ function AwardTools() {
         }}
       >
         <h2 className="section-title">Asignar a una persona</h2>
-        <div className="grid-2">
+        <div className="field-grid">
           <Field id="ap" label="Persona">
             <select id="ap" className="select" value={personId} onChange={(e) => setPersonId(e.target.value)}>
               {members.map((p) => (
@@ -213,7 +214,7 @@ function AwardTools() {
           if (!aw) return setMsg({ tone: 'error', text: 'Elige una asignación.' });
           const p = parseMajorToMinor(payAmount, aw.amount.currency);
           if (!p.ok) return setMsg({ tone: 'error', text: p.error });
-          const r = await api.recordDisbursement(aw.id, p.value, new Date().toISOString().slice(0, 10), 'Registro manual en el prototipo.');
+          const r = await api.recordDisbursement(aw.id, p.value, todayIso(), 'Registro manual en el prototipo.');
           setMsg(r.ok ? { tone: 'ok', text: 'Pago registrado (sintético). Es independiente de aprobar evidencia.' } : { tone: 'error', text: r.error });
         }}
       >
@@ -291,12 +292,12 @@ export function StaffBenefits() {
               <tr>
                 <th scope="col">Persona</th>
                 <th scope="col">Beneficio</th>
-                <th scope="col">Asignado</th>
-                <th scope="col">Pagos registrados</th>
-                <th scope="col">Programado</th>
-                <th scope="col">Evidencia aprobada</th>
-                <th scope="col">En revisión</th>
-                <th scope="col">Por documentar / por pagar</th>
+                <th scope="col" className="num">Asignado</th>
+                <th scope="col" className="num">Pagos registrados</th>
+                <th scope="col" className="num">Programado</th>
+                <th scope="col" className="num">Evidencia aprobada</th>
+                <th scope="col" className="num">En revisión</th>
+                <th scope="col" className="num">Por documentar / por pagar</th>
               </tr>
             </thead>
             <tbody>

@@ -36,7 +36,7 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
       }}
     >
       <h3>{initial ? 'Editar experiencia' : 'Agregar experiencia'}</h3>
-      <div className="grid-2">
+      <div className="field-grid">
         <Field id="exp-kind" label="Tipo">
           <select id="exp-kind" className="select" value={exp.kind} onChange={(e) => set({ kind: e.target.value as ExperienceKind })}>
             {Object.entries(KIND_LABEL).map(([k, l]) => (
@@ -350,7 +350,7 @@ export function Trajectory() {
                     <summary style={{ cursor: 'pointer' }}>
                       <strong>{sn.periodLabel}</strong> · {formatInZone(sn.confirmedAt, me.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}
                     </summary>
-                    <div className="small stack" style={{ gap: 4, marginTop: 6 }}>
+                    <div className="small stack" style={{ gap: 'var(--s-1)', marginTop: 'var(--s-2)' }}>
                       <p>Bio: {sn.content.bio}</p>
                       <p>Experiencias: {sn.content.experiences.length === 0 ? 'ninguna registrada' : sn.content.experiences.map((e) => e.title).join(', ')}</p>
                     </div>

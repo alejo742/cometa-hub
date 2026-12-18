@@ -35,6 +35,12 @@
   --b-small: 0.2rem;
   --b-medium: 0.25rem;
   --b-big: 0.5rem;
+  /* PROVISIONAL hierarchy: --b-small frames top-level containers (cards, panels, tables, inputs);
+     --b-line is for things nested inside them (pills, callouts, dividers); --b-hair separates rows. */
+  --b-line: 2px;
+  --b-hair: 1px;
+  --r-inner: 0.75rem; /* PROVISIONAL: boxes nested inside a card, textareas */
+  --c-hairline: rgb(0 0 0 / 0.14);
 
   /* Type — family names VERIFIED (Space Grotesk, Bitter, Wosker); Wosker is not available here,
      so Anton is a PROVISIONAL stand-in for display headings. */

@@ -36,7 +36,7 @@ export function StaffQueue() {
                 <th scope="col">Solicitud</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Referencia</th>
-                <th scope="col">Monto declarado</th>
+                <th scope="col" className="num">Monto declarado</th>
                 <th scope="col">Señales</th>
                 <th scope="col">
                   <span className="sr-only">Acción</span>
@@ -64,7 +64,7 @@ export function StaffQueue() {
                     <td className="mono">{rev?.reference}</td>
                     <td className="num">{m ? formatMoney(m) : '—'}</td>
                     <td>
-                      <div className="row" style={{ gap: 4 }}>
+                      <div className="row" style={{ gap: 'var(--s-1)' }}>
                         {flags.map((f) => (
                           <Pill key={f} tone={f === 'Posible duplicado' ? 'warn' : 'neutral'}>
                             {f}
@@ -183,12 +183,10 @@ export function StaffReviewDetail() {
 
   return (
     <div className="stack-lg">
-      <p className="small">
+      <p className="small crumb">
         <Link to="/staff">← Cola de revisión</Link>
       </p>
-      <PageHead eyebrow={`Revisión · ${person.fullName}`} title={def.title}>
-        <StatePill state={a.state} />
-      </PageHead>
+      <PageHead eyebrow={`Revisión · ${person.fullName}`} title={def.title} meta={<StatePill state={a.state} />} />
       {!rev ? (
         <EmptyState title="Sin envío todavía" />
       ) : (
@@ -213,7 +211,7 @@ export function StaffReviewDetail() {
 
           <div className="stack">
             <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
-              <table className="compact">
+              <table className="compact fit">
                 <caption className="sr-only">Datos declarados</caption>
                 <thead>
                   <tr>
@@ -229,11 +227,11 @@ export function StaffReviewDetail() {
                     .map(([k, v]) => (
                       <tr key={k}>
                         <th scope="row">{FIELD_LABEL[k]}</th>
-                        <td>
+                        <td data-label="Confirmado">
                           <strong>{v.value || '—'}</strong>
                         </td>
-                        <td className={v.proposed !== undefined && v.proposed !== v.value ? 'changed-note' : 'muted'}>{v.proposed === undefined ? 'sin propuesta' : v.proposed || 'no encontrado'}</td>
-                        <td>
+                        <td data-label="Propuesto (simulación)" className={v.proposed !== undefined && v.proposed !== v.value ? 'changed-note' : 'muted'}>{v.proposed === undefined ? 'sin propuesta' : v.proposed || 'no encontrado'}</td>
+                        <td data-label="Nota para la persona">
                           <input
                             className="input"
                             style={{ minHeight: 36 }}
@@ -306,7 +304,7 @@ export function StaffReviewDetail() {
                 <p className="small muted">Aprobar la evidencia no registra un pago. Los pagos se registran aparte en Beneficios.</p>
                 <details>
                   <summary style={{ cursor: 'pointer' }}>Cancelar la solicitud (con motivo)</summary>
-                  <div className="stack" style={{ marginTop: 8 }}>
+                  <div className="stack" style={{ marginTop: 'var(--s-2)' }}>
                     <Field id="waive" label="Motivo">
                       <input id="waive" className="input" value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} />
                     </Field>

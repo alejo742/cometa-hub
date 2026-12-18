@@ -4,8 +4,9 @@ import { ME, communityItem } from '../data/fixtures';
 import { latestRevision, memberActions, personName } from '../data/selectors';
 import { formatInZone, zoneLabel } from '../domain/time';
 import { ButtonLink, Pill, StatePill } from '../ui/components';
+import { now as clockNow } from '../data/clock';
 
-const NOW = () => Date.now();
+const NOW = clockNow;
 
 function dueText(dueAt: number, tz: string) {
   return `${formatInZone(dueAt, tz, { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatInZone(dueAt, tz, { hour: '2-digit', minute: '2-digit' })} (${zoneLabel(tz)})`;
@@ -98,7 +99,7 @@ export function Home() {
                   <li key={assignment.id}>
                     <div>
                       <Link to={`/gestiones/${assignment.id}`}>{def.title}</Link>
-                      <div className="row small" style={{ marginTop: 4 }}>
+                      <div className="row small" style={{ marginTop: 'var(--s-1)' }}>
                         <StatePill state={assignment.state} />
                         {overdue && <Pill tone="warn">Venció</Pill>}
                         {def.responseRequired && !def.attendanceRequired && def.kind === 'response' && <span className="muted">Respuesta obligatoria · asistencia opcional</span>}
@@ -123,7 +124,7 @@ export function Home() {
                   const other = m.participantIds.find((p) => p !== ME)!;
                   const otherTz = s.people.find((p) => p.id === other)!.timeZone;
                   return (
-                    <li key={m.id} className="stack" style={{ gap: 4 }}>
+                    <li key={m.id} className="stack" style={{ gap: 'var(--s-1)' }}>
                       <div className="row">
                         <strong>{m.title}</strong>
                         <Pill tone={m.state === 'confirmed' ? 'done' : 'waiting'}>{m.state === 'confirmed' ? 'Confirmada' : 'Propuesta, sin confirmar'}</Pill>
@@ -146,7 +147,7 @@ export function Home() {
 
           <Link to={communityItem.link} className="card pink card-link">
             <p className="eyebrow">De la comunidad</p>
-            <h2 id="comm-title" style={{ margin: '6px 0' }}>
+            <h2 id="comm-title" style={{ margin: 'var(--s-2) 0' }}>
               {communityItem.title}
             </h2>
             <p>{communityItem.body}</p>
@@ -161,9 +162,9 @@ export function Home() {
             ) : (
               <ul className="list">
                 {recent.map(({ a, def, rev, last }) => (
-                  <li key={a.id} className="row" style={{ justifyContent: 'space-between' }}>
+                  <li key={a.id} className="recent-item">
                     <Link to={`/gestiones/${a.id}`}>{def.title}</Link>
-                    <span className="row small">
+                    <span className="row small" style={{ gap: 'var(--s-2)' }}>
                       <StatePill state={a.state} />
                       {rev && <span className="mono">{rev.reference}</span>}
                       <span className="muted">{formatInZone(last.at, me.timeZone, { day: 'numeric', month: 'short' })}</span>
