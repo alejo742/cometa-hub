@@ -132,7 +132,7 @@ export interface EvidenceRequirement {
 export interface FieldDefinition {
   key: string;
   label: string;
-  type: 'text' | 'date' | 'money';
+  type: 'text' | 'date' | 'money' | 'number';
   required: boolean;
 }
 
@@ -213,6 +213,14 @@ export interface RequestDefinition {
   defaultDueAt: Instant;
   externalUrl?: string;
   capacity?: { seats: number; taken: number };
+  /** Fields and evidence for this request; default to the linked benefit's. */
+  fields?: FieldDefinition[];
+  evidence?: EvidenceRequirement[];
+  /**
+   * Member-initiated and repeatable, without a deadline (e.g. book receipts whenever books are bought).
+   * Each submission is its own assignment.
+   */
+  onDemand?: boolean;
 }
 
 export interface TransitionRecord {
@@ -232,6 +240,8 @@ export interface RequestAssignment {
   timeZone: string;
   basis?: string; // reason for not_applicable / waived
   history: TransitionRecord[];
+  /** Started by the member on an on-demand request; no deadline. */
+  onDemand?: boolean;
 }
 
 export type ExtractionStatus =
@@ -304,33 +314,38 @@ export interface Submission {
 
 // ---------------------------------------------------------------- mentoring & meetings
 
-export interface MentorOffer {
+/**
+ * Cometa opens a call for mentors; becarios sign up with topics and how many mentees they can take (1–2);
+ * staff then assign pairs. Being a mentor and a mentee at the same time is allowed.
+ */
+export interface MentorCall {
   id: string;
-  personId: PersonId;
-  headline: string;
+  title: string;
   topics: string[];
-  languages: string[];
-  format: string;
-  capacity: number;
-  activeMentees: number;
-  acceptingRequests: boolean;
-  highlights: string[];
-  /** Deterministic simulated reply used by the prototype control. */
-  simulatedReply: 'accept' | 'decline';
+  closesOn: string;
+  state: 'open' | 'closed';
+  createdAt: Instant;
+  createdBy: PersonId;
 }
 
-export type MentorshipState = 'requested' | 'accepted' | 'declined' | 'expired' | 'withdrawn';
-
-export interface MentorshipRequest {
+export interface MentorSignup {
   id: string;
-  offerId: string;
-  requesterId: PersonId;
-  topic: string;
-  goal: string;
-  state: MentorshipState;
+  callId: string;
+  personId: PersonId;
+  topics: string[];
+  maxMentees: 1 | 2;
+  note: string;
   createdAt: Instant;
-  respondedAt?: Instant;
-  meetingRequestId?: string;
+}
+
+export interface MentorPair {
+  id: string;
+  callId: string;
+  mentorId: PersonId;
+  menteeId: PersonId;
+  topic: string;
+  assignedAt: Instant;
+  assignedBy: PersonId;
 }
 
 export type MeetingState = 'proposed' | 'confirmed' | 'declined' | 'cancelled';
@@ -346,7 +361,9 @@ export interface MeetingRequest {
   proposedSlot: Interval;
   state: MeetingState;
   createdAt: Instant;
-  mentorshipRequestId?: string;
+  pairId?: string;
+  /** Prototype control: the other person's deterministic reply. */
+  simulatedReply?: 'accept' | 'decline';
 }
 
 export interface AvailabilityProfile {
@@ -358,13 +375,21 @@ export interface AvailabilityProfile {
   sharesForMeetings: boolean;
 }
 
-/** Restricted wellbeing scheduling entry concept. Only synthetic operational metadata; no health content. */
-export interface RestrictedBookingEntry {
+/**
+ * Wellbeing (TTC): each becario is assigned a therapist, and sessions are booked on that therapist's own
+ * Google booking page. Restricted scope: never shown to peers, never on profiles or shared calendars,
+ * and no session content lives here.
+ */
+export interface Therapist {
   id: string;
+  name: string;
+  bookingUrl: string;
+}
+
+export interface TherapistAssignment {
   personId: PersonId;
-  label: string;
-  bookingResourceId: string;
-  visibleTo: 'self';
+  therapistId: string;
+  assignedAt: Instant;
 }
 
 export type { CurrencyCode };

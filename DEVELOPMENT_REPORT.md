@@ -168,3 +168,37 @@ Everything else stays on synthetic data until staff confirm the operating model 
 - Benefit/award/payment and resource-draft writes are direct table writes under staff-only RLS rather than functions. They are validated by the client and by DB constraints, including the currency-match trigger.
 - The hosted project's auth URL settings (Site URL, redirect URLs) and email confirmation are dashboard settings. They were not changed from here.
 - No audit log beyond assignment transitions and review records.
+
+
+## 7. Overhaul: sidebar, one task per screen, becario-informed flows (2026-12-18)
+
+### Structure
+
+- **Navigation.** A left sidebar of collapsible groups lists every individual item: each request, each trajectory section, mentoring, each resource; for staff, each submission, request, mentor call, benefit task and resource. On phones it becomes a drawer behind «Menú». Lucide icons mark groups, sections, states and key actions.
+- **One task per screen.** Every screen has a compact title with its status and a single task. The home screen is just the next action.
+- **Removed:** the big explanatory titles and ledes, the prototype banner and footer, and the «Simulación» provenance labels. Error messages stay.
+- **Trade-off:** the earlier brief asked for visible «Simulación» labels and a labelled prototype role switch. You asked to remove disclaimers, so the demo controls now read simply «Simular respuesta…», and the Miembro/Staff switch sits in the sidebar footer.
+
+### Built from becario answers
+
+- **Requests.**
+  - Grades every term ask for the period, the GPA and a transcript.
+  - Travel evidence asks for an itinerary and proof of purchase.
+  - **Book receipts are on demand**: «Subir comprobante de libros» starts a new submission each time you buy books. There's no deadline and they never show as overdue.
+  - Requests can define their own fields and evidence. Sample files and simulated reading apply only to receipts.
+- **Mentoring.**
+  - Cometa opens a call for mentors (**convocatoria**). Becarios sign up with topics and how many people they can take (1 or 2).
+  - Staff assign mentees within that limit, so a full mentor is refused with a clear message.
+  - Members see «Te acompañan» (their mentors) and «Acompañas» (their mentees), each with «Agendar».
+  - Meeting proposals get a reply, accepted or declined. A decline offers «Proponer otro horario».
+  - This replaces the open request directory.
+- **Wellbeing.** Each becario has an assigned therapist. «Bienestar» opens that therapist's own Google booking page; only the member sees it. Staff assign therapists at `/staff/bienestar`. No session content is stored.
+- **Other gaps closed:**
+  - education can be edited;
+  - staff can change a request's deadline (open assignments follow it) and add people.
+
+### Still open
+
+- **Connected mode.** These flows run in demo mode. On-demand starts and request editing return «Aún no disponible en modo conectado». Mentoring, meetings and therapist assignment remain synthetic in connected mode, and the server schema doesn't have them yet.
+- **Prod Supabase.** It is not connected. The root `.env` only holds a database password (not used), and the CLI login sees only the «La Comunidad» project.
+- **Booking links.** Therapist booking links point to example.org placeholders. Real links are personal, so they belong in the database, not in this public repository.

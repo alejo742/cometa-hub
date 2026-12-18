@@ -138,7 +138,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
         <p className="wordmark-text auth-wordmark" aria-hidden="true">
           cometa<span>·</span>hub
         </p>
-        <h1 className="page-title" tabIndex={-1} data-page-title>
+        <h1 className="screen-title" tabIndex={-1} data-page-title>
           {title}
         </h1>
         {children}

@@ -2,9 +2,10 @@
 // It is NOT an authorization boundary: the demo role switch only changes the view.
 
 import * as fx from './fixtures';
-import { nextState, stateAfterSubmit, type RequestEvent } from '../domain/requests';
+import { isResolved, nextState, NO_DEADLINE, stateAfterSubmit, type RequestEvent } from '../domain/requests';
 import { parseMajorToMinor, isCurrencyCode, type Money } from '../domain/money';
 import type {
+  AcademicEnrollment,
   AvailabilityProfile,
   BenefitAward,
   BenefitDefinition,
@@ -14,8 +15,9 @@ import type {
   Experience,
   FieldValue,
   MeetingRequest,
-  MentorOffer,
-  MentorshipRequest,
+  MentorCall,
+  MentorPair,
+  MentorSignup,
   Membership,
   Person,
   PersonId,
@@ -27,7 +29,8 @@ import type {
   Resource,
   ResourceDraft,
   ResourceVersion,
-  RestrictedBookingEntry,
+  Therapist,
+  TherapistAssignment,
   ReviewDecision,
   Submission,
   SubmissionRevision,
@@ -36,7 +39,7 @@ import type { Interval } from '../domain/meetings';
 import { now as clockNow } from './clock';
 
 export interface AppState {
-  schema: 1;
+  schema: 2;
   people: Person[];
   memberships: Membership[];
   graduationYears: Record<string, number>;
@@ -52,11 +55,13 @@ export interface AppState {
   requestDefinitions: RequestDefinition[];
   assignments: RequestAssignment[];
   submissions: Submission[];
-  mentorOffers: MentorOffer[];
-  mentorshipRequests: MentorshipRequest[];
+  mentorCalls: MentorCall[];
+  mentorSignups: MentorSignup[];
+  mentorPairs: MentorPair[];
   meetingRequests: MeetingRequest[];
   availability: AvailabilityProfile[];
-  restrictedBookings: RestrictedBookingEntry[];
+  therapists: Therapist[];
+  therapistAssignments: TherapistAssignment[];
   referenceCounter: number;
   /** In-app reminder previews. Nothing is ever sent. */
   reminderPreviews: { id: string; assignmentId: string; text: string; at: number }[];
@@ -64,7 +69,7 @@ export interface AppState {
 
 export function initialState(now = clockNow()): AppState {
   return structuredClone({
-    schema: 1 as const,
+    schema: 2 as const,
     people: fx.people,
     memberships: fx.memberships,
     graduationYears: fx.graduationYears,
@@ -80,11 +85,13 @@ export function initialState(now = clockNow()): AppState {
     requestDefinitions: fx.requestDefinitions,
     assignments: fx.assignments,
     submissions: fx.submissions,
-    mentorOffers: fx.mentorOffers,
-    mentorshipRequests: fx.mentorshipRequests,
+    mentorCalls: fx.mentorCalls,
+    mentorSignups: fx.mentorSignups,
+    mentorPairs: fx.mentorPairs,
     meetingRequests: fx.meetingRequests,
     availability: fx.buildAvailability(now),
-    restrictedBookings: fx.restrictedBookings,
+    therapists: fx.therapists,
+    therapistAssignments: fx.therapistAssignments,
     referenceCounter: 1100,
     reminderPreviews: [],
   });
@@ -298,6 +305,41 @@ export class Repository {
     return ok(def);
   }
 
+  /** Member starts a new submission on an on-demand request (e.g. a book receipt). No deadline. */
+  startOnDemand(requestId: string, personId: PersonId): Result<RequestAssignment> {
+    const def = this.definition(requestId);
+    if (!def?.onDemand) return fail('Esta solicitud no se inicia a pedido.');
+    const p = this.state.people.find((x) => x.id === personId);
+    const a: RequestAssignment = { id: newId('a'), requestId, personId, state: 'assigned', dueAt: NO_DEADLINE, timeZone: p?.timeZone ?? 'America/Lima', history: [], onDemand: true };
+    this.commit((s) => {
+      s.assignments.push(a);
+    });
+    return ok(a);
+  }
+
+  /** Staff edit a request: default deadline, open assignments' deadlines and who is assigned. History is kept. */
+  updateRequest(requestId: string, patch: { title?: string; description?: string; defaultDueAt?: number }, assignees?: PersonId[]): Result<RequestDefinition> {
+    const def = this.definition(requestId);
+    if (!def) return fail('No encontramos la solicitud.');
+    if (patch.title !== undefined && !patch.title.trim()) return fail('Ponle un título a la solicitud.');
+    let out!: RequestDefinition;
+    this.commit((s) => {
+      const d = s.requestDefinitions.find((x) => x.id === requestId)!;
+      Object.assign(d, patch);
+      if (patch.defaultDueAt !== undefined)
+        for (const a of s.assignments) if (a.requestId === requestId && !a.onDemand && !isResolved(a.state)) a.dueAt = patch.defaultDueAt;
+      if (assignees && !d.onDemand) {
+        for (const pid of assignees)
+          if (!s.assignments.some((a) => a.requestId === requestId && a.personId === pid)) {
+            const p = s.people.find((x) => x.id === pid);
+            s.assignments.push({ id: newId('a'), requestId, personId: pid, state: 'assigned', dueAt: d.defaultDueAt, timeZone: p?.timeZone ?? 'America/Lima', history: [] });
+          }
+      }
+      out = d;
+    });
+    return ok(out);
+  }
+
   attachResource(requestId: string, resourceId: string): Result<RequestDefinition> {
     const def = this.definition(requestId);
     const res = this.resource(resourceId);
@@ -419,6 +461,19 @@ export class Repository {
     return ok(exp);
   }
 
+  upsertEducation(personId: PersonId, edu: AcademicEnrollment): Result<AcademicEnrollment> {
+    if (!edu.institution.trim() || !edu.program.trim()) return fail('Completa la institución y el programa.');
+    if (!Number.isInteger(edu.expectedGraduationYear) || edu.expectedGraduationYear < 1990 || edu.expectedGraduationYear > 2100) return fail('Indica el año de graduación.');
+    this.commit((s) => {
+      const p = s.profiles.find((x) => x.personId === personId)!;
+      const i = p.education.findIndex((e) => e.id === edu.id);
+      if (i >= 0) p.education[i] = edu;
+      else p.education.unshift(edu);
+      p.updatedAt = this.clock();
+    });
+    return ok(edu);
+  }
+
   removeExperience(personId: PersonId, expId: string) {
     this.commit((s) => {
       const p = s.profiles.find((x) => x.personId === personId)!;
@@ -479,42 +534,94 @@ export class Repository {
 
   // ---------------- mentoring & meetings
 
-  requestMentorship(offerId: string, requesterId: PersonId, topic: string, goal: string): Result<MentorshipRequest> {
-    const offer = this.state.mentorOffers.find((o) => o.id === offerId);
-    if (!offer) return fail('No encontramos esta oferta.');
-    if (offer.personId === requesterId) return fail('No puedes pedirte mentoría a ti misma.');
-    if (!offer.acceptingRequests) return fail('Esta persona pausó sus mentorías.');
-    if (offer.activeMentees >= offer.capacity) return fail('Cupo completo por ahora.');
-    if (!goal.trim()) return fail('Cuéntale brevemente qué necesitas.');
-    const open = this.state.mentorshipRequests.find((r) => r.offerId === offerId && r.requesterId === requesterId && r.state === 'requested');
-    if (open) return ok(open);
-    const mr: MentorshipRequest = { id: newId('mr'), offerId, requesterId, topic, goal, state: 'requested', createdAt: this.clock() };
-    this.commit((s) => s.mentorshipRequests.push(mr));
-    return ok(mr);
+  /** A becario signs up to an open call for mentors (one sign-up per call; signing again updates it). */
+  signUpAsMentor(callId: string, personId: PersonId, topics: string[], maxMentees: 1 | 2, note: string): Result<MentorSignup> {
+    const call = this.state.mentorCalls.find((c) => c.id === callId);
+    if (!call) return fail('No encontramos la convocatoria.');
+    if (call.state !== 'open') return fail('Esta convocatoria ya cerró.');
+    if (topics.length === 0) return fail('Elige al menos un tema.');
+    const existing = this.state.mentorSignups.find((x) => x.callId === callId && x.personId === personId);
+    const su: MentorSignup = existing
+      ? { ...existing, topics, maxMentees, note }
+      : { id: newId('ms'), callId, personId, topics, maxMentees, note, createdAt: this.clock() };
+    this.commit((s) => {
+      const i = s.mentorSignups.findIndex((x) => x.id === su.id);
+      if (i >= 0) s.mentorSignups[i] = su;
+      else s.mentorSignups.push(su);
+    });
+    return ok(su);
   }
 
-  /** Prototype control: applies the mentor's deterministic simulated reply. */
-  simulateMentorReply(requestId: string): Result<MentorshipRequest> {
-    const mr = this.state.mentorshipRequests.find((r) => r.id === requestId);
-    const offer = mr && this.state.mentorOffers.find((o) => o.id === mr.offerId);
-    if (!mr || !offer) return fail('No encontramos la solicitud.');
-    if (mr.state !== 'requested') return fail('Esta solicitud ya tiene respuesta.');
-    let out!: MentorshipRequest;
+  withdrawMentorSignup(signupId: string): Result<true> {
+    const su = this.state.mentorSignups.find((x) => x.id === signupId);
+    if (!su) return fail('No encontramos tu inscripción.');
+    if (this.state.mentorPairs.some((p) => p.callId === su.callId && p.mentorId === su.personId)) return fail('Ya tienes mentees asignados; escribe al equipo para cambiarlo.');
     this.commit((s) => {
-      const r = s.mentorshipRequests.find((x) => x.id === requestId)!;
-      const o = s.mentorOffers.find((x) => x.id === r.offerId)!;
-      const full = o.activeMentees >= o.capacity;
-      r.state = offer.simulatedReply === 'accept' && !full ? 'accepted' : 'declined';
-      r.respondedAt = this.clock();
-      if (r.state === 'accepted') o.activeMentees += 1;
-      const m = r.meetingRequestId ? s.meetingRequests.find((x) => x.id === r.meetingRequestId) : undefined;
-      if (m) m.state = r.state === 'accepted' ? 'confirmed' : 'declined';
-      out = r;
+      s.mentorSignups = s.mentorSignups.filter((x) => x.id !== signupId);
+    });
+    return ok(true);
+  }
+
+  createMentorCall(title: string, topics: string[], closesOn: string, createdBy: PersonId): Result<MentorCall> {
+    if (!title.trim()) return fail('Ponle un nombre a la convocatoria.');
+    if (topics.length === 0) return fail('Indica al menos un tema.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(closesOn)) return fail('Indica la fecha de cierre.');
+    const call: MentorCall = { id: newId('mc'), title: title.trim(), topics, closesOn, state: 'open', createdAt: this.clock(), createdBy };
+    this.commit((s) => s.mentorCalls.push(call));
+    return ok(call);
+  }
+
+  setMentorCallState(callId: string, state: MentorCall['state']) {
+    this.commit((s) => {
+      const c = s.mentorCalls.find((x) => x.id === callId);
+      if (c) c.state = state;
+    });
+  }
+
+  /** Staff assign a mentee to a mentor who signed up for the call, within the mentor's 1–2 limit. */
+  assignMentee(callId: string, mentorId: PersonId, menteeId: PersonId, topic: string, staffId: PersonId): Result<MentorPair> {
+    const su = this.state.mentorSignups.find((x) => x.callId === callId && x.personId === mentorId);
+    if (!su) return fail('Esta persona no se inscribió como mentora en la convocatoria.');
+    if (mentorId === menteeId) return fail('Una persona no puede ser su propia mentora.');
+    const current = this.state.mentorPairs.filter((p) => p.callId === callId && p.mentorId === mentorId);
+    if (current.some((p) => p.menteeId === menteeId)) return fail('Ya están asignados.');
+    if (current.length >= su.maxMentees) return fail(`${this.state.people.find((p) => p.id === mentorId)?.preferredName ?? 'Esta persona'} ya tiene ${su.maxMentees} ${su.maxMentees === 1 ? 'mentee' : 'mentees'}.`);
+    const pair: MentorPair = { id: newId('pair'), callId, mentorId, menteeId, topic, assignedAt: this.clock(), assignedBy: staffId };
+    this.commit((s) => s.mentorPairs.push(pair));
+    return ok(pair);
+  }
+
+  unassignPair(pairId: string) {
+    this.commit((s) => {
+      s.mentorPairs = s.mentorPairs.filter((p) => p.id !== pairId);
+    });
+  }
+
+  /** Wellbeing staff set (or clear) a becario's therapist. */
+  assignTherapist(personId: PersonId, therapistId: string | null): Result<true> {
+    if (therapistId && !this.state.therapists.some((t) => t.id === therapistId)) return fail('No encontramos a esa persona del equipo.');
+    this.commit((s) => {
+      s.therapistAssignments = s.therapistAssignments.filter((a) => a.personId !== personId);
+      if (therapistId) s.therapistAssignments.push({ personId, therapistId, assignedAt: this.clock() });
+    });
+    return ok(true);
+  }
+
+  /** Prototype control: the invited person answers a proposed meeting (deterministic per person). */
+  simulateMeetingReply(meetingId: string): Result<MeetingRequest> {
+    const m = this.state.meetingRequests.find((x) => x.id === meetingId);
+    if (!m) return fail('No encontramos la reunión.');
+    if (m.state !== 'proposed') return fail('Esta reunión ya tiene respuesta.');
+    let out!: MeetingRequest;
+    this.commit((s) => {
+      const x = s.meetingRequests.find((y) => y.id === meetingId)!;
+      x.state = (x.simulatedReply ?? 'accept') === 'accept' ? 'confirmed' : 'declined';
+      out = x;
     });
     return ok(out);
   }
 
-  createMeetingRequest(input: { organizerId: PersonId; participantIds: PersonId[]; title: string; durationMinutes: number; bufferMinutes: number; range: Interval; slot: Interval; mentorshipRequestId?: string }): Result<MeetingRequest> {
+  createMeetingRequest(input: { organizerId: PersonId; participantIds: PersonId[]; title: string; durationMinutes: number; bufferMinutes: number; range: Interval; slot: Interval; pairId?: string }): Result<MeetingRequest> {
     if (input.slot.end - input.slot.start !== input.durationMinutes * 60_000) return fail('El horario no coincide con la duración.');
     const dup = this.state.meetingRequests.find(
       (m) => m.state === 'proposed' && m.proposedSlot.start === input.slot.start && m.participantIds.join() === input.participantIds.join(),
@@ -531,14 +638,11 @@ export class Repository {
       proposedSlot: input.slot,
       state: 'proposed',
       createdAt: this.clock(),
-      mentorshipRequestId: input.mentorshipRequestId,
+      pairId: input.pairId,
+      simulatedReply: input.participantIds.some((p) => p !== input.organizerId && fx.simulatedMeetingReplies[p] === 'decline') ? 'decline' : 'accept',
     };
     this.commit((s) => {
       s.meetingRequests.push(mt);
-      if (input.mentorshipRequestId) {
-        const r = s.mentorshipRequests.find((x) => x.id === input.mentorshipRequestId);
-        if (r) r.meetingRequestId = mt.id;
-      }
     });
     return ok(mt);
   }

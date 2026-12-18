@@ -1,248 +1,229 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarClock, CalendarPlus } from 'lucide-react';
 import { repo, simulateLatency, useApp, useAppState } from '../app/AppContext';
 import { ME } from '../data/fixtures';
 import { personName } from '../data/selectors';
-import type { MentorOffer } from '../domain/types';
 import { formatInZone, zoneLabel } from '../domain/time';
-import { Avatar, Button, ButtonLink, Callout, EmptyState, Field, FilterTokens, PageHead, Pill } from '../ui/components';
+import type { MeetingRequest, MentorPair } from '../domain/types';
+import { Avatar, Button, ButtonLink, Callout, EmptyState, Field, PageHead, Pill } from '../ui/components';
 
-const MR_LABEL = { requested: 'Enviada, esperando respuesta', accepted: 'Aceptada', declined: 'No pudo esta vez', expired: 'Venció', withdrawn: 'Retirada' } as const;
-const MR_TONE = { requested: 'waiting', accepted: 'done', declined: 'neutral', expired: 'neutral', withdrawn: 'neutral' } as const;
+const MEETING_LABEL: Record<MeetingRequest['state'], string> = { proposed: 'Propuesta enviada', confirmed: 'Confirmada', declined: 'No pudo', cancelled: 'Retirada' };
+const MEETING_TONE = { proposed: 'waiting', confirmed: 'done', declined: 'neutral', cancelled: 'neutral' } as const;
 
-function MentorCard({ offer, myTopics }: { offer: MentorOffer; myTopics: string[] }) {
+function PairRow({ pair, other }: { pair: MentorPair; other: string }) {
   const s = useAppState();
-  const { variant, announce } = useApp();
-  const navigate = useNavigate();
-  const person = s.people.find((p) => p.id === offer.personId)!;
-  const membership = s.memberships.find((m) => m.personId === offer.personId);
-  const [open, setOpen] = useState(false);
-  const [topic, setTopic] = useState(offer.topics[0]);
-  const [goal, setGoal] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const full = offer.activeMentees >= offer.capacity;
-  const existing = s.mentorshipRequests.find((r) => r.offerId === offer.id && r.requesterId === ME && (r.state === 'requested' || r.state === 'accepted'));
-  const overlap = offer.topics.filter((t) => myTopics.includes(t));
-  const v = variant('mentorRequest');
-
+  const person = s.people.find((p) => p.id === other)!;
   return (
-    <li className="card mentor-card stack" data-open={open || undefined}>
-      <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
-        <Avatar person={person} orbit={open && v === 'a'} />
-        <div className="stack" style={{ gap: 'var(--s-1)', minWidth: 0 }}>
-          <strong style={{ fontSize: '1.1rem' }}>{person.preferredName}</strong>
+    <li className="row-item" style={{ alignItems: 'center' }}>
+      <span className="row" style={{ gap: 'var(--s-3)', flexWrap: 'nowrap' }}>
+        <Avatar person={person} />
+        <span className="stack" style={{ gap: 2 }}>
+          <strong>{person.preferredName}</strong>
           <span className="small muted">
-            {membership?.cohort} · {person.currentCity}
-            {!person.currentCity.includes(zoneLabel(person.timeZone)) && ` · hora de ${zoneLabel(person.timeZone)}`}
+            {pair.topic} · {person.currentCity}
           </span>
-        </div>
-      </div>
-      <p className="serif" style={{ fontSize: '1.1rem' }}>
-        {offer.headline}
-      </p>
-      <div className="row">
-        {offer.topics.map((t) => (
-          <span key={t} className="tag">
-            {t}
-          </span>
-        ))}
-      </div>
-      <p className="small">
-        <strong>Por qué aparece:</strong> {overlap.length ? `comparte tus temas (${overlap.join(', ')})` : 'coincide con tu búsqueda'}
-        {offer.highlights.length ? ` · ${offer.highlights[0]}` : ''}. No usamos notas, financiamiento ni bienestar para sugerir personas.
-      </p>
-      <p className="small muted">
-        {offer.format} · {offer.languages.join(', ')}
-      </p>
-      <div className="row mentor-actions">
-        {full ? (
-          <Pill tone="neutral">Sin cupo por ahora</Pill>
-        ) : (
-          <Pill tone="done">
-            {offer.capacity - offer.activeMentees} {offer.capacity - offer.activeMentees === 1 ? 'cupo' : 'cupos'}
-          </Pill>
-        )}
-        {existing ? (
-          <Pill tone={MR_TONE[existing.state]}>{MR_LABEL[existing.state]}</Pill>
-        ) : (
-          <Button
-            kind={open ? 'secondary' : 'primary'}
-            size="small"
-            disabled={full}
-            aria-expanded={open}
-            aria-controls={`panel-${offer.id}`}
-            onClick={() => setOpen((o) => !o)}
-            aria-describedby={full ? `full-${offer.id}` : undefined}
-          >
-            {open ? 'Cerrar' : 'Pedir ayuda'}
-          </Button>
-        )}
-      </div>
-      {full && (
-        <p id={`full-${offer.id}`} className="small muted">
-          {person.preferredName} tiene {offer.activeMentees} de {offer.capacity} mentorías activas. Prueba con otra persona o vuelve más tarde.
-        </p>
-      )}
-      {open && !existing && (
-        <form
-          id={`panel-${offer.id}`}
-          className="mentor-panel stack card-flat"
-          data-variant={v === 'b' ? 'b' : undefined}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError('');
-            setBusy(true);
-            await simulateLatency(400);
-            const r = repo.requestMentorship(offer.id, ME, topic, goal);
-            setBusy(false);
-            if (!r.ok) return setError(r.error);
-            announce(`Solicitud enviada a ${person.preferredName}. Ahora busquemos un momento para conversar.`);
-            navigate(`/comunidad/reunion?solicitud=${r.value.id}`);
-          }}
-        >
-          <Field id={`topic-${offer.id}`} label="Tema">
-            <select id={`topic-${offer.id}`} className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
-              {offer.topics.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </Field>
-          <Field id={`goal-${offer.id}`} label="¿Qué necesitas? (dos líneas bastan)" error={error && !goal.trim() ? error : undefined}>
-            <textarea id={`goal-${offer.id}`} className="textarea" value={goal} onChange={(e) => setGoal(e.target.value)} aria-invalid={!!error && !goal.trim()} />
-          </Field>
-          {error && goal.trim() && <Callout tone="error">{error}</Callout>}
-          <div className="row">
-            <Button kind="primary" type="submit" loading={busy}>
-              Enviar y buscar horario
-            </Button>
-          </div>
-        </form>
-      )}
+        </span>
+      </span>
+      <ButtonLink to={`/comunidad/reunion?con=${other}&par=${pair.id}`} size="small">
+        <CalendarPlus size={16} aria-hidden="true" /> Agendar
+      </ButtonLink>
     </li>
   );
 }
 
+/** Mis mentorías: who accompanies me, whom I accompany, and our meetings. */
 export function Community() {
   const s = useAppState();
   const { announce } = useApp();
-  const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
-  const topicParam = params.get('tema') ?? 'todos';
-  const profile = s.profiles.find((p) => p.personId === ME)!;
-  const myOffer = s.mentorOffers.find((o) => o.personId === ME);
-
-  const offers = s.mentorOffers.filter((o) => o.personId !== ME);
-  const allTopics = useMemo(() => [...new Set(offers.flatMap((o) => o.topics))].sort(), [offers]);
-  const filtered = offers.filter((o) => {
-    const person = s.people.find((p) => p.id === o.personId)!;
-    const hay = `${person.preferredName} ${o.headline} ${o.topics.join(' ')} ${o.highlights.join(' ')}`.toLowerCase();
-    return (topicParam === 'todos' || o.topics.includes(topicParam)) && (!query.trim() || hay.includes(query.trim().toLowerCase()));
-  });
-  const myRequests = s.mentorshipRequests.filter((r) => r.requesterId === ME);
-  const featuredTopics = ['todos', 'Prácticas', 'Investigación', 'Postulación a becas', 'Empleo'];
+  const me = s.people.find((p) => p.id === ME)!;
+  const mentors = s.mentorPairs.filter((p) => p.menteeId === ME);
+  const mentees = s.mentorPairs.filter((p) => p.mentorId === ME);
+  const meetings = s.meetingRequests.filter((m) => m.participantIds.includes(ME)).sort((a, b) => a.proposedSlot.start - b.proposedSlot.start);
+  const openCall = s.mentorCalls.find((c) => c.state === 'open');
+  const signedUp = openCall && s.mentorSignups.some((x) => x.callId === openCall.id && x.personId === ME);
 
   return (
-    <div className="stack-lg">
-      <PageHead eyebrow="Comunidad" title="Busquemos a alguien" lede="Personas de la comunidad que ofrecieron ayuda. Solo ves lo que cada quien decidió mostrar." />
-
-      <div className="stack">
-        <Field id="q" label="Buscar por tema, experiencia o nombre">
-          <input id="q" className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej.: entrevistas, laboratorio" />
-        </Field>
-        <FilterTokens
-          label="Temas"
-          value={featuredTopics.includes(topicParam) ? topicParam : 'todos'}
-          onChange={(t) => setParams(t === 'todos' ? {} : { tema: t }, { replace: true })}
-          options={featuredTopics.map((t) => ({ value: t, label: t === 'todos' ? 'Todos' : t }))}
-        />
-        {!featuredTopics.includes(topicParam) && <p className="small">Filtrando por «{topicParam}»</p>}
-        <p className="small muted" aria-live="polite">
-          {filtered.length} {filtered.length === 1 ? 'persona' : 'personas'} · otros temas: {allTopics.filter((t) => !featuredTopics.includes(t)).join(', ')}
-        </p>
-      </div>
-
-      {filtered.length === 0 ? (
-        <EmptyState title="Nadie con ese tema todavía">Prueba otro tema o escribe menos palabras.</EmptyState>
-      ) : (
-        <ul className="mentor-grid list">
-          {filtered.map((o) => (
-            <MentorCard key={o.id} offer={o} myTopics={profile.topics} />
-          ))}
-        </ul>
-      )}
-
-      <div className="grid-2">
-        <section className="card stack" aria-labelledby="mine">
-          <h2 id="mine" className="section-title">
-            Mis solicitudes
+    <div className="stack">
+      <PageHead title="Mis mentorías" />
+      {mentors.length === 0 && mentees.length === 0 && <EmptyState title="Aún no tienes mentorías asignadas" />}
+      {mentors.length > 0 && (
+        <section className="stack" aria-labelledby="my-mentors">
+          <h2 id="my-mentors" className="field-title">
+            Te acompañan
           </h2>
-          {myRequests.length === 0 ? (
-            <p className="muted">Aún no pediste mentoría.</p>
-          ) : (
-            <ul className="list">
-              {myRequests.map((r) => {
-                const offer = s.mentorOffers.find((o) => o.id === r.offerId)!;
-                const meeting = r.meetingRequestId ? s.meetingRequests.find((m) => m.id === r.meetingRequestId) : undefined;
-                const me = s.people.find((p) => p.id === ME)!;
-                return (
-                  <li key={r.id} className="card-flat stack" style={{ gap: 'var(--s-2)' }}>
-                    <div className="row" style={{ justifyContent: 'space-between' }}>
-                      <strong>
-                        {personName(s, offer.personId)} · {r.topic}
-                      </strong>
-                      <Pill tone={MR_TONE[r.state]}>{MR_LABEL[r.state]}</Pill>
-                    </div>
-                    {meeting ? (
-                      <p className="small">
-                        Horario {meeting.state === 'confirmed' ? 'confirmado' : meeting.state === 'proposed' ? 'propuesto (no es una cita todavía)' : meeting.state === 'declined' ? 'no aceptado' : 'cancelado'}:{' '}
-                        {formatInZone(meeting.proposedSlot.start, me.timeZone)} ({zoneLabel(me.timeZone)})
-                      </p>
-                    ) : (
-                      r.state === 'requested' && (
-                        <Link to={`/comunidad/reunion?solicitud=${r.id}`} className="small">
-                          Proponer un horario
-                        </Link>
-                      )
-                    )}
-                    {r.state === 'declined' && <p className="small">Gracias por escribir. Puedes pedir ayuda a otra persona del mismo tema.</p>}
-                    {r.state === 'requested' && (
-                      <div>
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            const res = repo.simulateMentorReply(r.id);
-                            if (res.ok) announce(res.value.state === 'accepted' ? `${personName(s, offer.personId)} aceptó (simulado).` : `${personName(s, offer.personId)} no puede esta vez (simulado).`);
-                          }}
-                        >
-                          Control de prototipo: simular respuesta de {personName(s, offer.personId)}
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <ul className="rows">
+            {mentors.map((p) => (
+              <PairRow key={p.id} pair={p} other={p.mentorId} />
+            ))}
+          </ul>
         </section>
-        {myOffer && (
-          <section className="card green stack" aria-labelledby="offer">
-            <h2 id="offer" className="section-title">
-              También ayudas
-            </h2>
-            <p>
-              Ofreces mentoría en <strong>{myOffer.topics.join(', ')}</strong>. Tienes {myOffer.activeMentees} de {myOffer.capacity} cupos ocupados.
-            </p>
-            <p className="small">Puedes recibir mentoría y darla al mismo tiempo.</p>
-            <div>
-              <ButtonLink to="/comunidad/reunion" size="small">
-                Buscar horario con alguien
-              </ButtonLink>
-            </div>
-          </section>
-        )}
-      </div>
+      )}
+      {mentees.length > 0 && (
+        <section className="stack" aria-labelledby="my-mentees">
+          <h2 id="my-mentees" className="field-title">
+            Acompañas
+          </h2>
+          <ul className="rows">
+            {mentees.map((p) => (
+              <PairRow key={p.id} pair={p} other={p.menteeId} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {openCall && !signedUp && (
+        <Callout title={`${openCall.title}: convocatoria abierta`}>
+          <Link to="/comunidad/convocatoria">Inscribirme como mentor/a</Link>
+        </Callout>
+      )}
+      {meetings.length > 0 && (
+        <section className="stack" aria-labelledby="meetings">
+          <h2 id="meetings" className="field-title">
+            Reuniones
+          </h2>
+          <ul className="rows">
+            {meetings.map((m) => {
+              const others = m.participantIds.filter((p) => p !== ME).map((p) => personName(s, p));
+              return (
+                <li key={m.id} className="stack" style={{ gap: 'var(--s-2)' }}>
+                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <strong>
+                      {others.join(', ')} · {m.title}
+                    </strong>
+                    <Pill tone={MEETING_TONE[m.state]}>{MEETING_LABEL[m.state]}</Pill>
+                  </div>
+                  <p className="small row" style={{ gap: 6 }}>
+                    <CalendarClock size={16} aria-hidden="true" />
+                    {formatInZone(m.proposedSlot.start, me.timeZone)} ({zoneLabel(me.timeZone)})
+                  </p>
+                  {m.state === 'proposed' && (
+                    <div className="row">
+                      <Button
+                        size="small"
+                        kind="ghost"
+                        onClick={() => {
+                          const r = repo.simulateMeetingReply(m.id);
+                          if (r.ok) announce(r.value.state === 'confirmed' ? `${others[0]} aceptó.` : `${others[0]} no puede en ese horario.`);
+                        }}
+                      >
+                        Simular respuesta de {others[0]}
+                      </Button>
+                      <Button size="small" kind="ghost" onClick={() => repo.cancelMeeting(m.id)}>
+                        Retirar
+                      </Button>
+                    </div>
+                  )}
+                  {m.state === 'declined' && (
+                    <div>
+                      <ButtonLink to={`/comunidad/reunion?con=${m.participantIds.find((p) => p !== ME)}${m.pairId ? `&par=${m.pairId}` : ''}`} size="small">
+                        Proponer otro horario
+                      </ButtonLink>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
 
+/** Convocatoria: sign up as a mentor for the open call (1 or 2 mentees). */
+export function MentorCallPage() {
+  const s = useAppState();
+  const { announce } = useApp();
+  const call = s.mentorCalls.find((c) => c.state === 'open');
+  const mine = call && s.mentorSignups.find((x) => x.callId === call.id && x.personId === ME);
+  const [topics, setTopics] = useState<string[]>(mine?.topics ?? []);
+  const [max, setMax] = useState<1 | 2>(mine?.maxMentees ?? 1);
+  const [note, setNote] = useState(mine?.note ?? '');
+  const [editing, setEditing] = useState(!mine);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!call) return <EmptyState title="No hay convocatorias abiertas" level="h1" />;
+  const assigned = s.mentorPairs.filter((p) => p.callId === call.id && p.mentorId === ME);
+
+  return (
+    <div className="stack">
+      <PageHead title={call.title} meta={<span>Cierra el {formatInZone(Date.parse(`${call.closesOn}T12:00:00Z`), 'UTC', { day: 'numeric', month: 'long' })}</span>} />
+      {mine && !editing ? (
+        <div className="stack">
+          <Callout tone="ok" title="Estás inscrita/o">
+            <p>
+              {mine.topics.join(', ')} · hasta {mine.maxMentees} {mine.maxMentees === 1 ? 'mentee' : 'mentees'}
+            </p>
+            {assigned.length > 0 && <p>Te asignaron: {assigned.map((p) => personName(s, p.menteeId)).join(', ')}</p>}
+          </Callout>
+          <div className="row">
+            <Button onClick={() => setEditing(true)}>Editar</Button>
+            {assigned.length === 0 && (
+              <Button
+                kind="ghost"
+                onClick={() => {
+                  const r = repo.withdrawMentorSignup(mine.id);
+                  if (!r.ok) return setError(r.error);
+                  setTopics([]);
+                  setNote('');
+                  setEditing(true);
+                  announce('Retiraste tu inscripción.');
+                }}
+              >
+                Retirar inscripción
+              </Button>
+            )}
+          </div>
+          {error && <Callout tone="error">{error}</Callout>}
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError('');
+            setBusy(true);
+            await simulateLatency(300);
+            const r = repo.signUpAsMentor(call.id, ME, topics, max, note);
+            setBusy(false);
+            if (!r.ok) return setError(r.error);
+            setEditing(false);
+            announce('Inscripción guardada.');
+          }}
+        >
+          <fieldset>
+            <legend className="field-title">Temas en los que puedes ayudar</legend>
+            <div className="choice-grid">
+              {call.topics.map((t) => (
+                <label key={t} className="checkbox-row">
+                  <input type="checkbox" checked={topics.includes(t)} onChange={(e) => setTopics(e.target.checked ? [...topics, t] : topics.filter((x) => x !== t))} />
+                  {t}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="choices">
+            <legend className="field-title">¿A cuántas personas puedes acompañar?</legend>
+            {([1, 2] as const).map((n) => (
+              <label key={n} className="checkbox-row">
+                <input type="radio" name="max" checked={max === n} onChange={() => setMax(n)} />
+                {n === 1 ? '1 persona' : '2 personas'}
+              </label>
+            ))}
+          </fieldset>
+          <Field id="note" label="Algo que el equipo deba saber (opcional)">
+            <textarea id="note" className="textarea" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          {error && <Callout tone="error">{error}</Callout>}
+          <div className="row">
+            <Button kind="primary" type="submit" loading={busy}>
+              {mine ? 'Guardar cambios' : 'Inscribirme'}
+            </Button>
+            {mine && <Button onClick={() => setEditing(false)}>Cancelar</Button>}
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

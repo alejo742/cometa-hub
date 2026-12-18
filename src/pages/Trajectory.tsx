@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { repo, simulateLatency, useApp, useAppState } from '../app/AppContext';
 import { ME, graduationYears } from '../data/fixtures';
 import { newId } from '../data/repository';
-import type { Experience, ExperienceKind, ProposedProfileChange } from '../domain/types';
+import type { AcademicEnrollment, Experience, ExperienceKind, ProposedProfileChange } from '../domain/types';
+import { now as clockNow } from '../data/clock';
 import { formatInZone } from '../domain/time';
-import { Button, Callout, CheckIcon, Field, PageHead, Pill, SimBadge } from '../ui/components';
+import { Button, Callout, CheckIcon, Field, PageHead, Pill, StatePill } from '../ui/components';
 import { api } from '../data/api';
 
 const KIND_LABEL: Record<ExperienceKind, string> = { work: 'Trabajo', research: 'Investigación', project: 'Proyecto', volunteering: 'Voluntariado' };
@@ -26,7 +27,7 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
   const set = (patch: Partial<Experience>) => setExp((e) => ({ ...e, ...patch }));
   return (
     <form
-      className="card stack"
+      className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await api.upsertExperience(ME, { ...exp, endMonth: exp.endMonth || undefined });
@@ -35,7 +36,7 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
         onDone();
       }}
     >
-      <h3>{initial ? 'Editar experiencia' : 'Agregar experiencia'}</h3>
+      <PageHead title={initial ? 'Editar experiencia' : 'Nueva experiencia'} />
       <div className="field-grid">
         <Field id="exp-kind" label="Tipo">
           <select id="exp-kind" className="select" value={exp.kind} onChange={(e) => set({ kind: e.target.value as ExperienceKind })}>
@@ -52,10 +53,10 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
         <Field id="exp-org" label="Organización">
           <input id="exp-org" className="input" value={exp.organization} onChange={(e) => set({ organization: e.target.value })} />
         </Field>
-        <Field id="exp-start" label="Inicio" hint="Mes y año">
+        <Field id="exp-start" label="Inicio">
           <input id="exp-start" className="input" type="month" value={exp.startMonth} onChange={(e) => set({ startMonth: e.target.value })} />
         </Field>
-        <Field id="exp-end" label="Fin" hint="Déjalo vacío si sigue en curso">
+        <Field id="exp-end" label="Fin (vacío si sigue)">
           <input id="exp-end" className="input" type="month" value={exp.endMonth ?? ''} onChange={(e) => set({ endMonth: e.target.value })} />
         </Field>
       </div>
@@ -65,7 +66,7 @@ function ExperienceForm({ initial, onDone }: { initial?: Experience; onDone: () 
       {error && <Callout tone="error">{error}</Callout>}
       <div className="row">
         <Button kind="primary" type="submit">
-          Guardar experiencia
+          Guardar
         </Button>
         <Button onClick={onDone}>Cancelar</Button>
       </div>
@@ -95,16 +96,12 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
     <li className={`card stack ${change.state !== 'pending' && animate ? 'settle' : ''}`} aria-label={label}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <strong>{label}</strong>
-        <div className="row">
-          <SimBadge />
-          <Pill tone={change.confidence === 'alta' ? 'done' : change.confidence === 'media' ? 'waiting' : 'warn'}>Confianza {change.confidence}</Pill>
-          {change.state !== 'pending' && <Pill tone={change.state === 'accepted' ? 'done' : 'neutral'}>{change.state === 'accepted' ? 'Aceptado' : 'Rechazado'}</Pill>}
-        </div>
+        {change.state !== 'pending' && <Pill tone={change.state === 'accepted' ? 'done' : 'neutral'}>{change.state === 'accepted' ? 'Aceptado' : 'Rechazado'}</Pill>}
       </div>
       <div className="diff diff-enter">
         <div className="before">
           <p className="eyebrow">Ahora</p>
-          <p>{isAdd ? '— (no existe)' : change.original}</p>
+          <p>{isAdd ? '—' : change.original}</p>
         </div>
         <div className="after">
           <p className="eyebrow">Propuesto</p>
@@ -114,7 +111,8 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
                 <strong>{proposedExp!.title}</strong> · {proposedExp!.organization}
               </span>
               <span>
-                {KIND_LABEL[proposedExp!.kind]} · {proposedExp!.startMonth ? `${monthLabel(proposedExp!.startMonth)} – ${monthLabel(proposedExp!.endMonth)}` : 'Fecha no encontrada'}
+                {KIND_LABEL[proposedExp!.kind]}
+                {proposedExp!.startMonth ? ` · ${monthLabel(proposedExp!.startMonth)} – ${monthLabel(proposedExp!.endMonth)}` : ''}
               </span>
               <span>{proposedExp!.description}</span>
             </div>
@@ -123,9 +121,8 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
           )}
         </div>
       </div>
-      <p className="provenance">{change.provenance}</p>
       {change.state === 'pending' && isAdd && !proposedExp!.startMonth && (
-        <Field id={`start-${change.id}`} label="Completa el mes de inicio para aceptar" hint="La simulación no encontró la fecha y no la inventa.">
+        <Field id={`start-${change.id}`} label="Mes de inicio">
           <input id={`start-${change.id}`} className="input" type="month" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} />
         </Field>
       )}
@@ -136,7 +133,7 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
             Aceptar
           </Button>
           <Button size="small" onClick={() => decide('rejected')}>
-            Rechazar y conservar lo actual
+            Rechazar
           </Button>
         </div>
       )}
@@ -144,223 +141,295 @@ function ProposedChangeCard({ change }: { change: ProposedProfileChange }) {
   );
 }
 
+const SECTION_TITLE = { 'sobre-ti': 'Sobre ti', educacion: 'Educación', experiencia: 'Experiencia', cv: 'Cambios del CV', reporte: 'Reporte 2026-2' } as const;
+type Section = keyof typeof SECTION_TITLE;
+
+/** One section per screen; the sidebar lists them. */
 export function Trajectory() {
+  const { section = 'sobre-ti' } = useParams();
+  const key = (section in SECTION_TITLE ? section : 'sobre-ti') as Section;
+  return (
+    <div className="stack">
+      {key === 'sobre-ti' && <About />}
+      {key === 'educacion' && <Education />}
+      {key === 'experiencia' && <Experiences />}
+      {key === 'cv' && <CvChanges />}
+      {key === 'reporte' && <Report />}
+    </div>
+  );
+}
+
+function About() {
   const s = useAppState();
-  const { announce, variant } = useApp();
+  const { announce } = useApp();
   const profile = s.profiles.find((p) => p.personId === ME)!;
   const me = s.people.find((p) => p.id === ME)!;
   const membership = s.memberships.find((m) => m.personId === ME)!;
-  const assignment = s.assignments.find((a) => a.personId === ME && a.requestId === 'req-tray')!;
-  const snapshots = s.profileSnapshots.filter((x) => x.personId === ME);
-  const thisSnap = snapshots.find((x) => x.assignmentId === assignment.id);
-  const [editing, setEditing] = useState<Experience | 'new' | null>(null);
   const [bio, setBio] = useState(profile.bio);
   // Keep the editor in sync when an accepted CV change updates the stored bio.
   useEffect(() => setBio(profile.bio), [profile.bio]);
+  return (
+    <>
+      <PageHead title="Sobre ti" />
+      <dl className="kv">
+        <dt>Comunidad</dt>
+        <dd>
+          {membership.program} · {BASIS_LABEL[membership.basis]}
+        </dd>
+        <dt>Cohorte</dt>
+        <dd>{membership.cohort}</dd>
+        <dt>Graduación</dt>
+        <dd>{graduationYears[ME]}</dd>
+        <dt>Ciudad</dt>
+        <dd>{me.currentCity}</dd>
+      </dl>
+      <Field id="bio" label="Bio">
+        <textarea id="bio" className="textarea" value={bio} onChange={(e) => setBio(e.target.value)} />
+      </Field>
+      <label className="checkbox-row">
+        <input type="checkbox" checked={profile.peerVisible.experiences} onChange={(e) => void api.updateProfile(ME, { peerVisible: { ...profile.peerVisible, experiences: e.target.checked } })} />
+        Mostrar mi experiencia a la comunidad
+      </label>
+      <div>
+        <Button
+          kind="primary"
+          disabled={bio === profile.bio}
+          onClick={async () => {
+            const r = await api.updateProfile(ME, { bio });
+            announce(r.ok ? 'Bio guardada.' : r.error);
+          }}
+        >
+          Guardar
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Education() {
+  const s = useAppState();
+  const { announce } = useApp();
+  const profile = s.profiles.find((p) => p.personId === ME)!;
+  const [editing, setEditing] = useState<AcademicEnrollment | 'new' | null>(null);
+  const [error, setError] = useState('');
+  if (editing) {
+    const e: AcademicEnrollment =
+      editing === 'new' ? { id: newId('edu'), institution: '', program: '', major: '', expectedGraduationYear: new Date(clockNow()).getUTCFullYear() + 2, calendar: 'semestres', startedOn: '' } : editing;
+    return (
+      <form
+        className="stack"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const f = new FormData(ev.currentTarget);
+          const next: AcademicEnrollment = {
+            ...e,
+            institution: String(f.get('institution') ?? ''),
+            program: String(f.get('program') ?? ''),
+            major: String(f.get('major') ?? ''),
+            expectedGraduationYear: Number(f.get('grad')),
+            calendar: f.get('calendar') === 'trimestres' ? 'trimestres' : 'semestres',
+            startedOn: String(f.get('started') ?? ''),
+            endedOn: String(f.get('ended') ?? '') || undefined,
+          };
+          const r = await api.upsertEducation(ME, next);
+          if (!r.ok) return setError(r.error);
+          announce('Educación guardada.');
+          setError('');
+          setEditing(null);
+        }}
+      >
+        <PageHead title={editing === 'new' ? 'Nueva institución' : 'Editar educación'} />
+        <div className="field-grid">
+          <Field id="edu-inst" label="Institución">
+            <input id="edu-inst" name="institution" className="input" defaultValue={e.institution} />
+          </Field>
+          <Field id="edu-prog" label="Programa">
+            <input id="edu-prog" name="program" className="input" defaultValue={e.program} placeholder="Pregrado" />
+          </Field>
+          <Field id="edu-major" label="Carrera">
+            <input id="edu-major" name="major" className="input" defaultValue={e.major} />
+          </Field>
+          <Field id="edu-grad" label="Año de graduación">
+            <input id="edu-grad" name="grad" className="input" inputMode="numeric" defaultValue={e.expectedGraduationYear} />
+          </Field>
+          <Field id="edu-cal" label="Calendario">
+            <select id="edu-cal" name="calendar" className="select" defaultValue={e.calendar}>
+              <option value="semestres">Semestres</option>
+              <option value="trimestres">Trimestres</option>
+            </select>
+          </Field>
+          <Field id="edu-start" label="Inicio">
+            <input id="edu-start" name="started" className="input" type="date" defaultValue={e.startedOn} />
+          </Field>
+          <Field id="edu-end" label="Fin (vacío si sigue)">
+            <input id="edu-end" name="ended" className="input" type="date" defaultValue={e.endedOn ?? ''} />
+          </Field>
+        </div>
+        {error && <Callout tone="error">{error}</Callout>}
+        <div className="row">
+          <Button kind="primary" type="submit">
+            Guardar
+          </Button>
+          <Button onClick={() => setEditing(null)}>Cancelar</Button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <>
+      <PageHead title="Educación">
+        <Button kind="primary" onClick={() => setEditing('new')}>
+          Agregar
+        </Button>
+      </PageHead>
+      <ul className="rows">
+        {profile.education.map((e) => (
+          <li key={e.id} className="row-item">
+            <div>
+              <strong>{e.institution}</strong>
+              <p className="small">
+                {e.program}
+                {e.major ? `, ${e.major}` : ''}
+              </p>
+              <p className="small muted">{e.endedOn ? `Terminó en ${e.endedOn.slice(0, 4)}` : `Graduación ${e.expectedGraduationYear}`}</p>
+            </div>
+            <Button size="small" kind="ghost" onClick={() => setEditing(e)} aria-label={`Editar ${e.institution}`}>
+              Editar
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Experiences() {
+  const s = useAppState();
+  const profile = s.profiles.find((p) => p.personId === ME)!;
+  const [editing, setEditing] = useState<Experience | 'new' | null>(null);
+  if (editing) return <ExperienceForm initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />;
+  return (
+    <>
+      <PageHead title="Experiencia">
+        <Button kind="primary" onClick={() => setEditing('new')}>
+          Agregar
+        </Button>
+      </PageHead>
+      <ul className="rows">
+        {profile.experiences.map((e) => (
+          <li key={e.id} className="row-item">
+            <div>
+              <strong>{e.title}</strong> · {e.organization}
+              <p className="small muted">
+                {KIND_LABEL[e.kind]} · {monthLabel(e.startMonth)} – {monthLabel(e.endMonth)}
+              </p>
+              <p className="small">{e.description}</p>
+            </div>
+            <Button size="small" kind="ghost" onClick={() => setEditing(e)} aria-label={`Editar ${e.title}`}>
+              Editar
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function CvChanges() {
+  const s = useAppState();
+  const { announce } = useApp();
   const [extracting, setExtracting] = useState(false);
+  const pending = s.cvProposals.filter((c) => c.state === 'pending').length;
+  return (
+    <>
+      <PageHead title="Cambios del CV" meta={s.cvReviewStarted ? <span aria-live="polite">{pending > 0 ? `${pending} por decidir` : 'Todo decidido'}</span> : undefined} />
+      {!s.cvReviewStarted ? (
+        <div>
+          <Button
+            kind="primary"
+            loading={extracting}
+            onClick={async () => {
+              setExtracting(true);
+              await simulateLatency(800);
+              repo.startCvReview();
+              setExtracting(false);
+              announce(`${s.cvProposals.length} cambios para revisar.`);
+            }}
+          >
+            Leer mi CV
+          </Button>
+        </div>
+      ) : (
+        <ul className="list">
+          {s.cvProposals.map((c) => (
+            <ProposedChangeCard key={c.id} change={c} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Report() {
+  const s = useAppState();
+  const { announce, variant } = useApp();
+  const me = s.people.find((p) => p.id === ME)!;
+  const assignment = s.assignments.find((a) => a.personId === ME && a.requestId === 'req-tray')!;
+  const snapshots = s.profileSnapshots.filter((x) => x.personId === ME);
+  const thisSnap = snapshots.find((x) => x.assignmentId === assignment.id);
+  const previous = snapshots.filter((x) => x !== thisSnap);
+  const pending = s.cvReviewStarted ? s.cvProposals.filter((c) => c.state === 'pending').length : 0;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const key = useRef(newId('idem'));
-  const pending = s.cvProposals.filter((c) => c.state === 'pending').length;
-
   return (
-    <div className="stack-lg">
-      <PageHead eyebrow="Mi trayectoria" title="Tu historia, al día" lede="Mantén tu educación y experiencia en un solo lugar. En cada periodo de reporte solo revisas cambios y confirmas una foto fechada." />
-
-      <div className="split">
-        <div className="stack-lg">
-          <section className="card stack" aria-labelledby="about">
-            <h2 id="about" className="section-title">
-              Sobre ti
-            </h2>
-            <dl className="kv">
-              <dt>Comunidad</dt>
-              <dd>
-                {membership.program} · {BASIS_LABEL[membership.basis]}
-              </dd>
-              <dt>Cohorte del programa</dt>
-              <dd>{membership.cohort}</dd>
-              <dt>Graduación universitaria</dt>
-              <dd>{graduationYears[ME]} (distinto de la cohorte)</dd>
-              <dt>Ciudad y zona</dt>
-              <dd>
-                {me.currentCity} · {me.timeZone}
-              </dd>
-            </dl>
-            <Field id="bio" label="Bio" hint={profile.peerVisible.bio ? 'Visible para la comunidad' : 'Solo tú y el equipo asignado'}>
-              <textarea id="bio" className="textarea" value={bio} onChange={(e) => setBio(e.target.value)} />
-            </Field>
-            <div className="row">
-              <Button
-                size="small"
-                disabled={bio === profile.bio}
-                onClick={async () => {
-                  const r = await api.updateProfile(ME, { bio });
-                  announce(r.ok ? 'Bio guardada.' : r.error);
-                }}
-              >
-                Guardar bio
-              </Button>
-              <label className="checkbox-row small">
-                <input type="checkbox" checked={profile.peerVisible.experiences} onChange={(e) => void api.updateProfile(ME, { peerVisible: { ...profile.peerVisible, experiences: e.target.checked } })} />
-                Mostrar mi experiencia a la comunidad
-              </label>
-            </div>
-          </section>
-
-          <section className="card stack" aria-labelledby="edu">
-            <h2 id="edu" className="section-title">
-              Educación
-            </h2>
-            <ul className="list">
-              {profile.education.map((e) => (
-                <li key={e.id}>
-                  <strong>{e.institution}</strong> · {e.program}, {e.major}
-                  <p className="small muted">
-                    Calendario por {e.calendar} · {e.endedOn ? `terminó ${e.endedOn.slice(0, 4)}` : `graduación prevista ${e.expectedGraduationYear}`}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="card stack" aria-labelledby="exp">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h2 id="exp" className="section-title" style={{ margin: 0 }}>
-                Experiencia
-              </h2>
-              {!editing && (
-                <Button size="small" kind="primary" onClick={() => setEditing('new')}>
-                  Agregar experiencia
-                </Button>
-              )}
-            </div>
-            {editing && <ExperienceForm initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
-            <ul className="list">
-              {profile.experiences.map((e) => (
-                <li key={e.id} className="card-flat">
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <div>
-                      <strong>{e.title}</strong> · {e.organization}
-                      <p className="small muted">
-                        {KIND_LABEL[e.kind]} · {monthLabel(e.startMonth)} – {monthLabel(e.endMonth)}
-                        {e.source === 'cv-simulated' ? ' · aceptado desde CV (simulación)' : ''}
-                      </p>
-                    </div>
-                    <Button size="small" kind="ghost" onClick={() => setEditing(e)} aria-label={`Editar ${e.title}`}>
-                      Editar
-                    </Button>
-                  </div>
-                  <p className="small">{e.description}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="card stack" aria-labelledby="cv">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h2 id="cv" className="section-title" style={{ margin: 0 }}>
-                Cambios desde tu CV
-              </h2>
-              <SimBadge />
-            </div>
-            {!s.cvReviewStarted ? (
-              <>
-                <p>Simulamos leer un CV de ejemplo y proponer cambios. Nada se aplica hasta que lo aceptes.</p>
-                <Callout tone="sim">Este prototipo no lee archivos. Las propuestas son fijas y sirven para probar la revisión.</Callout>
-                <div>
-                  <Button
-                    kind="primary"
-                    loading={extracting}
-                    onClick={async () => {
-                      setExtracting(true);
-                      await simulateLatency(800);
-                      repo.startCvReview();
-                      setExtracting(false);
-                      announce(`Simulación lista: ${s.cvProposals.length} cambios propuestos para revisar.`);
-                    }}
-                  >
-                    Simular extracción de CV de ejemplo
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="small" aria-live="polite">
-                  {pending > 0 ? `Quedan ${pending} cambios por decidir.` : 'Decidiste todos los cambios propuestos.'}
-                </p>
-                <ul className="list">
-                  {s.cvProposals.map((c) => (
-                    <ProposedChangeCard key={c.id} change={c} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
+    <>
+      <PageHead title="Reporte 2026-2" meta={<StatePill state={assignment.state} />} />
+      {thisSnap ? (
+        <p className={`row ${variant('taskSettle') !== 'off' ? 'settle' : ''}`} style={{ fontWeight: 700 }}>
+          <CheckIcon animate={variant('taskSettle') === 'b'} /> Confirmado el {formatInZone(thisSnap.confirmedAt, me.timeZone, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+        </p>
+      ) : (
+        <div className="stack">
+          {pending > 0 && (
+            <p>
+              Antes, decide <Link to="/trayectoria/cv">{pending === 1 ? '1 cambio del CV' : `${pending} cambios del CV`}</Link>.
+            </p>
+          )}
+          {error && <Callout tone="error">{error}</Callout>}
+          <div>
+            <Button
+              kind="primary"
+              loading={confirming}
+              onClick={async () => {
+                setError('');
+                setConfirming(true);
+                await simulateLatency(500);
+                const r = await api.confirmSnapshot(ME, assignment.id, 'Reporte 2026-2', key.current);
+                setConfirming(false);
+                if (!r.ok) return setError(r.error);
+                announce('Confirmaste tu reporte 2026-2.');
+              }}
+            >
+              Confirmar mi trayectoria
+            </Button>
+          </div>
         </div>
-
-        <aside className="stack-lg" aria-label="Periodo de reporte">
-          <section className="card yellow shadow stack" aria-labelledby="report">
-            <p className="eyebrow">Reporte 2026-2</p>
-            <h2 id="report" className="section-title" style={{ margin: 0 }}>
-              Confirma tu foto del periodo
-            </h2>
-            {thisSnap ? (
-              <div className={`stack ${variant('taskSettle') !== 'off' ? 'settle' : ''}`}>
-                <p className="row" style={{ fontWeight: 700 }}>
-                  <CheckIcon animate={variant('taskSettle') === 'b'} /> Confirmada el {formatInZone(thisSnap.confirmedAt, me.timeZone, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-                </p>
-                <p className="small">Esta foto no cambia aunque luego edites tu trayectoria. Gestión: {assignment.state === 'completed' ? 'completada (autodeclarada)' : assignment.state}.</p>
-              </div>
-            ) : (
-              <>
-                <p>Guardamos una copia fechada de tu educación, experiencia y bio actuales. Después puedes seguir editando sin cambiar esta foto.</p>
-                {s.cvReviewStarted && pending > 0 && <p className="small">Primero decide los {pending} cambios propuestos.</p>}
-                {error && <Callout tone="error">{error}</Callout>}
-                <Button
-                  kind="primary"
-                  loading={confirming}
-                  onClick={async () => {
-                    setError('');
-                    setConfirming(true);
-                    await simulateLatency(500);
-                    const r = await api.confirmSnapshot(ME, assignment.id, 'Reporte 2026-2', key.current);
-                    setConfirming(false);
-                    if (!r.ok) return setError(r.error);
-                    announce('Confirmaste tu foto del periodo 2026-2.');
-                  }}
-                >
-                  Confirmar foto 2026-2
-                </Button>
-              </>
-            )}
-            <Link to={`/gestiones/${assignment.id}`} className="small">
-              Ver la gestión
-            </Link>
-          </section>
-
-          <section className="card stack" aria-labelledby="snaps">
-            <h2 id="snaps" className="section-title">
-              Fotos anteriores
-            </h2>
-            <ul className="list">
-              {snapshots.map((sn) => (
-                <li key={sn.id}>
-                  <details>
-                    <summary style={{ cursor: 'pointer' }}>
-                      <strong>{sn.periodLabel}</strong> · {formatInZone(sn.confirmedAt, me.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </summary>
-                    <div className="small stack" style={{ gap: 'var(--s-1)', marginTop: 'var(--s-2)' }}>
-                      <p>Bio: {sn.content.bio}</p>
-                      <p>Experiencias: {sn.content.experiences.length === 0 ? 'ninguna registrada' : sn.content.experiences.map((e) => e.title).join(', ')}</p>
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-      </div>
-    </div>
+      )}
+      {previous.length > 0 && (
+        <details className="history">
+          <summary>Reportes anteriores</summary>
+          <ul className="list">
+            {previous.map((sn) => (
+              <li key={sn.id} className="small">
+                <strong>{sn.periodLabel}</strong> · {formatInZone(sn.confirmedAt, me.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}
+                <p>Bio: {sn.content.bio}</p>
+                <p>Experiencias: {sn.content.experiences.length === 0 ? '—' : sn.content.experiences.map((e) => e.title).join(', ')}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

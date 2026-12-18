@@ -152,11 +152,59 @@ describe('repository submissions', () => {
     expect(repo.confirmSnapshot('p-valeria', 'a-val-tray', '2026-2', 'k').ok).toBe(false); // pending decisions
   });
 
-  it('respects mentor capacity', () => {
+  it('assigns mentees within the mentor sign-up limit', () => {
     const repo = make();
-    expect(repo.requestMentorship('mo-mateo', 'p-valeria', 'Empleo', 'Quiero orientación').ok).toBe(false);
-    const r = repo.requestMentorship('mo-ana', 'p-valeria', 'Ensayos', 'Revisar mi ensayo');
-    expect(r.ok).toBe(true);
-    if (r.ok) expect(repo.simulateMentorReply(r.value.id)).toMatchObject({ ok: true, value: { state: 'declined' } });
+    // Mateo signed up for at most 2 and already has 2 in 2026-2.
+    expect(repo.assignMentee('mc-2026-2', 'p-mateo', 'p-sofia', 'Empleo', 'p-carmen')).toMatchObject({ ok: false });
+    // Only people who signed up to the call can be assigned as mentors.
+    expect(repo.assignMentee('mc-2027-1', 'p-valeria', 'p-sofia', 'Prácticas', 'p-carmen').ok).toBe(false);
+    expect(repo.signUpAsMentor('mc-2027-1', 'p-valeria', ['Postulación a becas'], 1, '').ok).toBe(true);
+    expect(repo.assignMentee('mc-2027-1', 'p-valeria', 'p-sofia', 'Postulación a becas', 'p-carmen').ok).toBe(true);
+    expect(repo.assignMentee('mc-2027-1', 'p-valeria', 'p-renato', 'Postulación a becas', 'p-carmen').ok).toBe(false); // limit 1
+    expect(repo.assignMentee('mc-2027-1', 'p-ana', 'p-ana', 'Postulación a becas', 'p-carmen').ok).toBe(false); // not self
+    // Closed calls take no new sign-ups.
+    expect(repo.signUpAsMentor('mc-2026-2', 'p-valeria', ['Investigación'], 1, '').ok).toBe(false);
+  });
+
+  it('starts on-demand receipts without a deadline, one assignment each', () => {
+    const repo = make();
+    const a = repo.startOnDemand('req-libros', 'p-valeria');
+    const b = repo.startOnDemand('req-libros', 'p-valeria');
+    expect(a.ok && b.ok && a.value.id !== b.value.id).toBe(true);
+    if (a.ok) {
+      expect(a.value.onDemand).toBe(true);
+      expect(isOverdue(a.value, Date.parse('2099-01-01'))).toBe(false);
+    }
+    expect(repo.startOnDemand('req-notas-2', 'p-valeria').ok).toBe(false); // assigned requests aren't started on demand
+  });
+
+  it('edits a request deadline for open assignments only and adds people', () => {
+    const repo = make();
+    const due = Date.parse('2027-02-01T04:59:00Z');
+    expect(repo.updateRequest('req-notas-2', { defaultDueAt: due }, ['p-camila']).ok).toBe(true);
+    const st = repo.getState();
+    expect(st.assignments.find((a) => a.id === 'a-val-notas2')?.dueAt).toBe(due);
+    expect(st.assignments.some((a) => a.requestId === 'req-notas-2' && a.personId === 'p-camila')).toBe(true);
+    expect(repo.updateRequest('req-notas-2', { title: '  ' }).ok).toBe(false);
+  });
+
+  it('validates education entries', () => {
+    const repo = make();
+    const base = { id: 'edu-x', institution: 'Universidad (ficticia)', program: 'Pregrado', major: 'Física', expectedGraduationYear: 2029, calendar: 'semestres' as const, startedOn: '2025-08-20' };
+    expect(repo.upsertEducation('p-valeria', base).ok).toBe(true);
+    expect(repo.upsertEducation('p-valeria', { ...base, institution: '' }).ok).toBe(false);
+    expect(repo.upsertEducation('p-valeria', { ...base, expectedGraduationYear: NaN }).ok).toBe(false);
+  });
+
+  it('meeting proposals get a reply and declines are recorded', () => {
+    const repo = make();
+    const slot = { start: Date.parse('2026-12-07T17:00:00Z'), end: Date.parse('2026-12-07T17:30:00Z') };
+    const range = { start: Date.parse('2026-12-07T00:00:00Z'), end: Date.parse('2026-12-12T00:00:00Z') };
+    const ana = repo.createMeetingRequest({ organizerId: 'p-valeria', participantIds: ['p-valeria', 'p-ana'], title: 'x', durationMinutes: 30, bufferMinutes: 0, range, slot });
+    const lucia = repo.createMeetingRequest({ organizerId: 'p-valeria', participantIds: ['p-valeria', 'p-lucia'], title: 'x', durationMinutes: 30, bufferMinutes: 0, range, slot });
+    if (!ana.ok || !lucia.ok) throw new Error('setup');
+    expect(repo.simulateMeetingReply(ana.value.id)).toMatchObject({ ok: true, value: { state: 'declined' } });
+    expect(repo.simulateMeetingReply(lucia.value.id)).toMatchObject({ ok: true, value: { state: 'confirmed' } });
+    expect(repo.simulateMeetingReply(lucia.value.id).ok).toBe(false); // already answered
   });
 });

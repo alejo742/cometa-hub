@@ -21,7 +21,9 @@ const go = async (page, to) => {
   await page.waitForTimeout(900);
 };
 const role = async (page, r) => {
-  const l = page.locator('.role-switch label', { hasText: r });
+  const menu = page.locator('.menu-button');
+  if (await menu.isVisible()) await menu.click();
+  const l = page.locator('.view-switch label', { hasText: r });
   if (await l.count()) await l.click();
   await page.waitForTimeout(200);
 };
@@ -29,7 +31,11 @@ const role = async (page, r) => {
 // name → how to reach the screen state
 const SCREENS = {
   home: async (p) => go(p, '/'),
-  requests: async (p) => go(p, '/gestiones'),
+  menu: async (p) => {
+    const m = p.locator('.menu-button');
+    if (await m.isVisible()) await m.click();
+    await p.waitForTimeout(300);
+  },
   request: async (p) => {
     await go(p, '/gestiones/a-val-libros');
     await p.locator('select[id^=sample-]').first().selectOption({ index: 1 });
@@ -45,10 +51,19 @@ const SCREENS = {
   'request-response': async (p) => go(p, '/gestiones/a-val-taller'),
   'request-conditional': async (p) => go(p, '/gestiones/a-val-trib'),
   'request-done': async (p) => go(p, '/gestiones/a-val-notas'),
-  trajectory: async (p) => go(p, '/trayectoria'),
+  trajectory: async (p) => go(p, '/trayectoria/sobre-ti'),
+  'trajectory-exp': async (p) => go(p, '/trayectoria/experiencia'),
+  'trajectory-report': async (p) => go(p, '/trayectoria/reporte'),
+  'community-call': async (p) => go(p, '/comunidad/convocatoria'),
+  wellbeing: async (p) => go(p, '/bienestar'),
+  grades: async (p) => go(p, '/gestiones/a-val-notas2'),
+  'staff-mentoring': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/mentorias/mc-2026-2');
+  },
   'trajectory-cv': async (p) => {
-    await go(p, '/trayectoria');
-    const b = p.getByRole('button', { name: /CV|extracción/i }).first();
+    await go(p, '/trayectoria/cv');
+    const b = p.getByRole('button', { name: 'Leer mi CV' }).first();
     if (await b.count()) {
       await b.click();
       await p.waitForTimeout(1200);
@@ -57,17 +72,11 @@ const SCREENS = {
   community: async (p) => go(p, '/comunidad'),
   meeting: async (p) => {
     await go(p, '/comunidad/reunion');
-    const btn = p.getByRole('button', { name: /Buscar/ }).first();
-    if (await btn.count()) {
-      await btn.click();
-      await p.waitForTimeout(1200);
-    }
+    await p.waitForTimeout(600);
   },
   resources: async (p) => go(p, '/recursos'),
   resource: async (p) => {
-    await go(p, '/recursos');
-    await p.locator('main a[href^="/recursos/"]').first().click();
-    await p.waitForTimeout(900);
+    await go(p, '/recursos/r-libros');
   },
   motion: async (p) => go(p, '/motion'),
   settings: async (p) => go(p, '/ajustes'),
@@ -78,27 +87,27 @@ const SCREENS = {
   },
   'staff-review': async (p) => {
     await role(p, 'Staff');
-    await go(p, '/staff');
-    await p.getByRole('link', { name: 'Revisar' }).first().click();
-    await p.waitForTimeout(900);
+    await go(p, '/staff/revision/a-ren-libros');
   },
   'staff-requests': async (p) => {
     await role(p, 'Staff');
-    await go(p, '/staff/solicitudes');
+    await go(p, '/staff/solicitudes/req-libros');
   },
   'staff-benefits': async (p) => {
     await role(p, 'Staff');
-    await go(p, '/staff/beneficios');
+    await go(p, '/staff/beneficios/asignaciones');
   },
-  'staff-resources': async (p) => {
+  'staff-awaiting': async (p) => {
     await role(p, 'Staff');
-    await go(p, '/staff/recursos');
+    await go(p, '/staff/esperando');
+  },
+  'staff-new-request': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/solicitudes/nueva');
   },
   'staff-resource-edit': async (p) => {
     await role(p, 'Staff');
-    await go(p, '/staff/recursos');
-    await p.locator('main a[href^="/staff/recursos/"]').first().click();
-    await p.waitForTimeout(900);
+    await go(p, '/staff/recursos/r-libros');
   },
 };
 
@@ -148,7 +157,7 @@ for (const [name, reach] of Object.entries(SCREENS)) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, reducedMotion: 'reduce', locale: 'es-PE' });
     const page = await ctx.newPage();
     await page.goto(BASE + '/');
-    await page.waitForSelector('nav[aria-label="Principal"]');
+    await page.waitForSelector('main');
     try {
       await reach(page);
     } catch (e) {

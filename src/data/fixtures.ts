@@ -2,6 +2,7 @@
 // Amounts are illustrative and are not Cometa figures or policy.
 
 import { zonedWallTimeToInstant } from '../domain/time';
+import { NO_DEADLINE } from '../domain/requests';
 import type { Interval, WorkingWindow } from '../domain/meetings';
 import type {
   AvailabilityProfile,
@@ -10,8 +11,9 @@ import type {
   CoverageNote,
   Disbursement,
   MeetingRequest,
-  MentorOffer,
-  MentorshipRequest,
+  MentorCall,
+  MentorPair,
+  MentorSignup,
   Membership,
   Person,
   Profile,
@@ -20,7 +22,8 @@ import type {
   RequestAssignment,
   RequestDefinition,
   Resource,
-  RestrictedBookingEntry,
+  Therapist,
+  TherapistAssignment,
   Submission,
 } from '../domain/types';
 
@@ -382,9 +385,10 @@ const due = (date: string, tz = NY) => at(date, '23:59', tz);
 export const requestDefinitions: RequestDefinition[] = [
   {
     id: 'req-libros',
-    title: 'Comprobantes de libros · 2026-27',
+    title: 'Comprobante de libros',
     kind: 'evidence',
-    description: 'Sube los comprobantes de tus compras de libros y materiales para documentar el adelanto.',
+    onDemand: true,
+    description: 'Sube un comprobante cada vez que compres libros o materiales.',
     benefitId: 'b-libros',
     responseRequired: true,
     attendanceRequired: false,
@@ -448,6 +452,11 @@ export const requestDefinitions: RequestDefinition[] = [
     title: 'Notas del periodo 2026-1',
     kind: 'evidence',
     description: 'Sube el reporte de notas del periodo.',
+    evidence: [{ id: 'ev-notas', label: 'Reporte de notas', required: true }],
+    fields: [
+      { key: 'term', label: 'Periodo', type: 'text', required: true },
+      { key: 'gpa', label: 'Promedio del periodo', type: 'number', required: false },
+    ],
     responseRequired: true,
     attendanceRequired: false,
     completionRule: 'staff_verified',
@@ -474,12 +483,51 @@ export const requestDefinitions: RequestDefinition[] = [
     opensAt: pub('2026-01-10T15:00:00Z'),
     defaultDueAt: due('2026-02-28'),
   },
+  {
+    id: 'req-notas-2',
+    title: 'Notas del periodo 2026-2',
+    kind: 'evidence',
+    description: 'Sube el reporte de notas del periodo.',
+    evidence: [{ id: 'ev-notas', label: 'Reporte de notas', required: true }],
+    fields: [
+      { key: 'term', label: 'Periodo', type: 'text', required: true },
+      { key: 'gpa', label: 'Promedio del periodo', type: 'number', required: false },
+    ],
+    responseRequired: true,
+    attendanceRequired: false,
+    completionRule: 'staff_verified',
+    allowNotApplicable: false,
+    resourceIds: [],
+    owner: 'Operaciones del programa (ficticio)',
+    audienceNote: 'Toda la comunidad estudiantil.',
+    opensAt: pub('2026-12-01T15:00:00Z'),
+    defaultDueAt: due('2027-01-20'),
+  },
+  {
+    id: 'req-connect',
+    title: 'Viaje a Connect 2026 · pasajes',
+    kind: 'evidence',
+    description: 'Sube el itinerario y el comprobante de compra de tus pasajes.',
+    benefitId: 'b-vuelo',
+    responseRequired: true,
+    attendanceRequired: false,
+    completionRule: 'staff_verified',
+    allowNotApplicable: false,
+    resourceIds: ['r-viajes'],
+    owner: 'Equipo de beneficios (ficticio)',
+    audienceNote: 'Personas con viaje asignado a Connect.',
+    opensAt: pub('2026-11-20T15:00:00Z'),
+    defaultDueAt: due('2026-12-18'),
+  },
 ];
 
 const t = (iso: string) => Date.parse(iso);
 
 export const assignments: RequestAssignment[] = [
-  { id: 'a-val-libros', requestId: 'req-libros', personId: 'p-valeria', state: 'assigned', dueAt: due('2026-12-12'), timeZone: NY, history: [] },
+  { id: 'a-val-libros', requestId: 'req-libros', personId: 'p-valeria', state: 'assigned', dueAt: NO_DEADLINE, timeZone: NY, history: [], onDemand: true },
+  { id: 'a-val-notas2', requestId: 'req-notas-2', personId: 'p-valeria', state: 'assigned', dueAt: due('2027-01-20'), timeZone: NY, history: [] },
+  { id: 'a-die-notas2', requestId: 'req-notas-2', personId: 'p-diego', state: 'assigned', dueAt: due('2027-01-20', LA), timeZone: LA, history: [] },
+  { id: 'a-val-connect', requestId: 'req-connect', personId: 'p-valeria', state: 'assigned', dueAt: due('2026-12-18'), timeZone: NY, history: [] },
   { id: 'a-val-tray', requestId: 'req-tray', personId: 'p-valeria', state: 'assigned', dueAt: due('2026-12-15'), timeZone: NY, history: [] },
   { id: 'a-val-taller', requestId: 'req-taller', personId: 'p-valeria', state: 'assigned', dueAt: due('2026-12-08'), timeZone: NY, history: [] },
   { id: 'a-val-trib', requestId: 'req-trib', personId: 'p-valeria', state: 'assigned', dueAt: due('2026-12-20'), timeZone: NY, history: [] },
@@ -497,14 +545,14 @@ export const assignments: RequestAssignment[] = [
   },
   { id: 'a-die-tray', requestId: 'req-tray', personId: 'p-diego', state: 'in_progress', dueAt: due('2026-12-15', LA), timeZone: LA, history: [{ at: t('2026-11-28T18:00:00Z'), from: 'assigned', to: 'in_progress', actor: 'p-diego' }] },
   {
-    id: 'a-ren-libros', requestId: 'req-libros', personId: 'p-renato', state: 'in_review', dueAt: due('2026-12-12', 'America/Santiago'), timeZone: 'America/Santiago',
+    id: 'a-ren-libros', requestId: 'req-libros', personId: 'p-renato', state: 'in_review', dueAt: NO_DEADLINE, timeZone: 'America/Santiago', onDemand: true,
     history: [
       { at: t('2026-11-29T22:00:00Z'), from: 'assigned', to: 'submitted', actor: 'p-renato' },
       { at: t('2026-11-30T14:00:00Z'), from: 'submitted', to: 'in_review', actor: 'p-carmen' },
     ],
   },
   {
-    id: 'a-cam-libros', requestId: 'req-libros', personId: 'p-camila', state: 'submitted', dueAt: due('2026-12-12'), timeZone: NY,
+    id: 'a-cam-libros', requestId: 'req-libros', personId: 'p-camila', state: 'submitted', dueAt: NO_DEADLINE, timeZone: NY, onDemand: true,
     history: [{ at: t('2026-12-01T21:00:00Z'), from: 'assigned', to: 'submitted', actor: 'p-camila' }],
   },
 ];
@@ -515,7 +563,7 @@ export const submissions: Submission[] = [
     revisions: [
       {
         number: 1, reference: 'CMT-2026-0412', submittedAt: t('2026-08-04T20:00:00Z'), idempotencyKey: 'fixture-notas-1',
-        values: {}, policyVersions: [],
+        values: { term: { value: '2026-1' }, gpa: { value: '3.6' } }, policyVersions: [],
         evidence: [{ id: 'ev-n1', requirementId: 'ev-notas', origin: 'synthetic-sample', fileName: 'notas-2026-1-ejemplo.pdf', mimeType: 'application/pdf', sizeBytes: 98_000, checksum: 'sim-notas', pages: 1, extraction: 'confirmed' }],
         reviews: [{ id: 'rv-n1', reviewerId: 'p-carmen', decision: 'approved', message: 'Recibido y verificado.', fieldNotes: {}, at: t('2026-08-06T14:00:00Z') }],
       },
@@ -562,22 +610,38 @@ export const submissions: Submission[] = [
 
 // ---------------------------------------------------------------- mentoring
 
-export const mentorOffers: MentorOffer[] = [
-  { id: 'mo-lucia', personId: 'p-lucia', headline: 'Prácticas en tecnología y primeras entrevistas', topics: ['Prácticas', 'Tecnología', 'Entrevistas'], languages: ['Español', 'Inglés'], format: 'Videollamada de 30–45 min', capacity: 3, activeMentees: 1, acceptingRequests: true, highlights: ['Dos prácticas de verano en software', 'Revisó CVs de su cohorte'], simulatedReply: 'accept' },
-  { id: 'mo-diego', personId: 'p-diego', headline: 'Investigación de pregrado: cómo empezar', topics: ['Investigación', 'Economía'], languages: ['Español'], format: 'Videollamada de 30 min', capacity: 2, activeMentees: 1, acceptingRequests: true, highlights: ['Asistente de laboratorio desde segundo año'], simulatedReply: 'accept' },
-  { id: 'mo-ana', personId: 'p-ana', headline: 'Ensayos y postulación a posgrados', topics: ['Ensayos', 'Posgrado', 'Postulación a becas'], languages: ['Español'], format: 'Videollamada o llamada, 45 min', capacity: 4, activeMentees: 2, acceptingRequests: true, highlights: ['Postuló a maestrías en tres países'], simulatedReply: 'decline' },
-  { id: 'mo-mateo', personId: 'p-mateo', headline: 'Primer empleo en Perú después de estudiar afuera', topics: ['Empleo', 'Regreso a Perú', 'Entrevistas'], languages: ['Español'], format: 'Videollamada de 30 min', capacity: 2, activeMentees: 2, acceptingRequests: true, highlights: ['Trabaja en consultoría en Lima'], simulatedReply: 'accept' },
-  { id: 'mo-sofia', personId: 'p-sofia', headline: 'Estudiar en Asia: adaptación y becas locales', topics: ['Adaptación', 'Postulación a becas', 'Asia'], languages: ['Español', 'Japonés'], format: 'Videollamada de 30 min', capacity: 3, activeMentees: 0, acceptingRequests: true, highlights: ['Becaria de intercambio en Japón'], simulatedReply: 'accept' },
-  { id: 'mo-valeria', personId: 'p-valeria', headline: 'Postular a becas desde colegio público', topics: ['Postulación a becas', 'Ensayos'], languages: ['Español'], format: 'Videollamada de 30 min', capacity: 2, activeMentees: 1, acceptingRequests: true, highlights: ['Mentora de una estudiante de la cohorte 2025'], simulatedReply: 'accept' },
+export const mentorCalls: MentorCall[] = [
+  { id: 'mc-2026-2', title: 'Mentorías 2026-2', topics: ['Investigación', 'Prácticas', 'Empleo', 'Entrevistas'], closesOn: '2026-08-31', state: 'closed', createdAt: t('2026-08-01T15:00:00Z'), createdBy: 'p-carmen' },
+  { id: 'mc-2027-1', title: 'Mentorías 2027-1', topics: ['Prácticas', 'Investigación', 'Postulación a becas', 'Adaptación', 'Empleo'], closesOn: '2026-12-20', state: 'open', createdAt: t('2026-11-25T15:00:00Z'), createdBy: 'p-carmen' },
 ];
 
-export const mentorshipRequests: MentorshipRequest[] = [
-  // Valeria receives mentorship from Diego while also mentoring someone else.
-  { id: 'mr-1', offerId: 'mo-diego', requesterId: 'p-valeria', topic: 'Investigación', goal: 'Entender cómo pedir un puesto en un laboratorio.', state: 'accepted', createdAt: t('2026-11-10T15:00:00Z'), respondedAt: t('2026-11-11T15:00:00Z'), meetingRequestId: 'mt-1' },
+export const mentorSignups: MentorSignup[] = [
+  { id: 'ms-diego', callId: 'mc-2026-2', personId: 'p-diego', topics: ['Investigación'], maxMentees: 1, note: '', createdAt: t('2026-08-10T15:00:00Z') },
+  { id: 'ms-lucia', callId: 'mc-2026-2', personId: 'p-lucia', topics: ['Prácticas', 'Entrevistas'], maxMentees: 2, note: '', createdAt: t('2026-08-11T15:00:00Z') },
+  { id: 'ms-mateo', callId: 'mc-2026-2', personId: 'p-mateo', topics: ['Empleo', 'Entrevistas'], maxMentees: 2, note: '', createdAt: t('2026-08-12T15:00:00Z') },
+  { id: 'ms-ana', callId: 'mc-2027-1', personId: 'p-ana', topics: ['Postulación a becas'], maxMentees: 2, note: 'Puedo revisar ensayos.', createdAt: t('2026-11-28T15:00:00Z') },
+  { id: 'ms-sofia', callId: 'mc-2027-1', personId: 'p-sofia', topics: ['Adaptación'], maxMentees: 1, note: '', createdAt: t('2026-11-29T15:00:00Z') },
 ];
+
+export const mentorPairs: MentorPair[] = [
+  // Valeria is a mentee twice while she can still sign up as a mentor in the open call.
+  { id: 'pair-1', callId: 'mc-2026-2', mentorId: 'p-diego', menteeId: 'p-valeria', topic: 'Investigación', assignedAt: t('2026-09-05T15:00:00Z'), assignedBy: 'p-carmen' },
+  { id: 'pair-2', callId: 'mc-2026-2', mentorId: 'p-lucia', menteeId: 'p-valeria', topic: 'Prácticas', assignedAt: t('2026-09-05T15:00:00Z'), assignedBy: 'p-carmen' },
+  { id: 'pair-3', callId: 'mc-2026-2', mentorId: 'p-mateo', menteeId: 'p-renato', topic: 'Empleo', assignedAt: t('2026-09-05T15:00:00Z'), assignedBy: 'p-carmen' },
+  { id: 'pair-4', callId: 'mc-2026-2', mentorId: 'p-mateo', menteeId: 'p-camila', topic: 'Entrevistas', assignedAt: t('2026-09-05T15:00:00Z'), assignedBy: 'p-carmen' },
+];
+
+/** Prototype control: how each person answers a meeting proposal. */
+export const simulatedMeetingReplies: Record<string, 'accept' | 'decline'> = {
+  'p-lucia': 'accept',
+  'p-diego': 'accept',
+  'p-ana': 'decline',
+  'p-mateo': 'accept',
+  'p-sofia': 'accept',
+};
 
 export const meetingRequests: MeetingRequest[] = [
-  { id: 'mt-1', organizerId: 'p-valeria', participantIds: ['p-valeria', 'p-diego'], title: 'Mentoría: investigación', durationMinutes: 30, bufferMinutes: 10, range: { start: at('2026-12-03', '00:00', NY), end: at('2026-12-05', '00:00', NY) }, proposedSlot: { start: at('2026-12-04', '13:00', NY), end: at('2026-12-04', '13:30', NY) }, state: 'confirmed', createdAt: t('2026-11-12T15:00:00Z'), mentorshipRequestId: 'mr-1' },
+  { id: 'mt-1', organizerId: 'p-valeria', participantIds: ['p-valeria', 'p-diego'], title: 'Mentoría: investigación', durationMinutes: 30, bufferMinutes: 10, range: { start: at('2026-12-03', '00:00', NY), end: at('2026-12-05', '00:00', NY) }, proposedSlot: { start: at('2026-12-04', '13:00', NY), end: at('2026-12-04', '13:30', NY) }, state: 'confirmed', createdAt: t('2026-11-12T15:00:00Z'), pairId: 'pair-1' },
 ];
 
 // ---------------------------------------------------------------- availability (synthetic free/busy)
@@ -656,8 +720,14 @@ export function buildAvailability(now: number): AvailabilityProfile[] {
   ];
 }
 
-export const restrictedBookings: RestrictedBookingEntry[] = [
-  { id: 'rb-1', personId: 'p-valeria', label: 'Agenda reservada de bienestar', bookingResourceId: 'r-bienestar', visibleTo: 'self' },
+export const therapists: Therapist[] = [
+  { id: 'th-1', name: 'Terapeuta A (ficticia)', bookingUrl: 'https://example.org/agenda/terapeuta-a' },
+  { id: 'th-2', name: 'Terapeuta B (ficticio)', bookingUrl: 'https://example.org/agenda/terapeuta-b' },
+];
+
+export const therapistAssignments: TherapistAssignment[] = [
+  { personId: 'p-valeria', therapistId: 'th-1', assignedAt: t('2026-08-20T15:00:00Z') },
+  { personId: 'p-diego', therapistId: 'th-2', assignedAt: t('2026-08-20T15:00:00Z') },
 ];
 
 export const communityItem = {
