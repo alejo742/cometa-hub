@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { CircleCheck, CircleDot, CircleMinus, Hourglass } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { STATE_LABEL, STATE_TONE } from '../domain/requests';
 import type { AssignmentState, Person } from '../domain/types';
@@ -38,10 +39,13 @@ export function ButtonLink({ to, kind = 'secondary', children, size }: { to: str
   );
 }
 
+const STATE_ICON = { done: CircleCheck, action: CircleDot, waiting: Hourglass, neutral: CircleMinus } as const;
+
 export function StatePill({ state }: { state: AssignmentState }) {
+  const Icon = STATE_ICON[STATE_TONE[state]];
   return (
     <span className="pill" data-tone={STATE_TONE[state]}>
-      <span aria-hidden="true">{STATE_TONE[state] === 'done' ? '✓' : STATE_TONE[state] === 'action' ? '●' : STATE_TONE[state] === 'waiting' ? '◔' : '–'}</span>
+      <Icon size={14} strokeWidth={2.4} aria-hidden="true" />
       {STATE_LABEL[state]}
     </span>
   );
@@ -67,17 +71,15 @@ export function Avatar({ person, orbit = false }: { person?: Person; orbit?: boo
   );
 }
 
-/** `meta` sits under the title (status pills); `children` sit on the right (page actions). */
-export function PageHead({ eyebrow, title, lede, meta, children }: { eyebrow?: string; title: string; lede?: ReactNode; meta?: ReactNode; children?: ReactNode }) {
+/** The one title of a screen. `meta` sits under it (status, due date); `children` sit on the right (actions). */
+export function PageHead({ title, meta, children }: { title: string; meta?: ReactNode; children?: ReactNode; eyebrow?: string; lede?: ReactNode }) {
   return (
-    <header className="page-head">
+    <header className="screen-head">
       <div>
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="page-title" tabIndex={-1} data-page-title>
+        <h1 className="screen-title" tabIndex={-1} data-page-title>
           {title}
         </h1>
-        {lede && <p className="page-lede">{lede}</p>}
-        {meta && <div className="row page-meta">{meta}</div>}
+        {meta && <div className="screen-meta">{meta}</div>}
       </div>
       {children}
     </header>

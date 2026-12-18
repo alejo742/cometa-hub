@@ -7,16 +7,13 @@ import type { RequestAssignment, Submission } from '../../domain/types';
 const FIELD_LABEL: Record<string, string> = { merchant: 'Comercio', purchaseDate: 'Fecha', total: 'Total', currency: 'Moneda' };
 
 /** Full history: state transitions plus every revision with its values, evidence and reviews. Nothing is overwritten. */
-export function History({ assignment, submission, tz }: { assignment: RequestAssignment; submission?: Submission; tz: string }) {
+export function History({ assignment, submission, tz, open = false }: { assignment: RequestAssignment; submission?: Submission; tz: string; open?: boolean }) {
   const s = useAppState();
+  if (assignment.history.length === 0) return null;
   return (
-    <section className="card" aria-labelledby="hist">
-      <h2 id="hist" className="section-title">
-        Historial
-      </h2>
-      {assignment.history.length === 0 ? (
-        <p className="muted">Todavía no hay movimientos.</p>
-      ) : (
+    <details className="history" id="hist" open={open}>
+      <summary>Historial</summary>
+      {(
         <ol className="timeline">
           {assignment.history.map((h, i) => (
             <li key={i} className={i === assignment.history.length - 1 ? 'marker-target' : undefined}>
@@ -31,7 +28,7 @@ export function History({ assignment, submission, tz }: { assignment: RequestAss
       )}
       {submission && submission.revisions.length > 0 && (
         <div className="stack" style={{ marginTop: 'var(--s-4)' }}>
-          <h3>Envíos ({submission.revisions.length})</h3>
+          <p className="eyebrow">Envíos ({submission.revisions.length})</p>
           {[...submission.revisions].reverse().map((r) => (
             <details key={r.number} className="card-flat" open={r.number === submission.revisions.length}>
               <summary style={{ cursor: 'pointer', minHeight: 32 }}>
@@ -44,17 +41,16 @@ export function History({ assignment, submission, tz }: { assignment: RequestAss
                   .map(([k, v]) => (
                     <p key={k} className="small">
                       {FIELD_LABEL[k]}: <strong>{v.value || '—'}</strong>
-                      {v.proposed !== undefined && v.proposed !== v.value && <span className="changed-note"> (la simulación propuso «{v.proposed || 'vacío'}»)</span>}
                     </p>
                   ))}
                 {r.evidence.map((e) => (
                   <p key={e.id} className="small">
-                    📎 {e.fileName} <span className="muted">· original conservado con este envío</span>
+                    📎 {e.fileName}
                   </p>
                 ))}
                 {r.policyVersions.map((pv) => (
                   <p key={pv.resourceId} className="small muted">
-                    Política vista: {s.resources.find((x) => x.id === pv.resourceId)?.versions.find((v) => v.version === pv.version)?.title} (v{pv.version})
+                    Leído: {s.resources.find((x) => x.id === pv.resourceId)?.versions.find((v) => v.version === pv.version)?.title} (v{pv.version})
                   </p>
                 ))}
                 {r.reviews.map((rv) => (
@@ -75,6 +71,6 @@ export function History({ assignment, submission, tz }: { assignment: RequestAss
           ))}
         </div>
       )}
-    </section>
+    </details>
   );
 }

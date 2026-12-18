@@ -1,0 +1,229 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useAppState, type Role } from './AppContext';
+import { ME } from '../data/fixtures';
+import { assignmentsAwaitingStaff, personName } from '../data/selectors';
+import { STATE_TONE, isAwaitingMember, isAwaitingStaff } from '../domain/requests';
+import type { AppState } from '../data/repository';
+import {
+  BookOpen,
+  Briefcase,
+  CalendarCheck,
+  CalendarClock,
+  ChevronDown,
+  ClipboardList,
+  FileText,
+  FileUp,
+  GraduationCap,
+  HandHeart,
+  Hourglass,
+  House,
+  Inbox,
+  Library,
+  ListChecks,
+  MessagesSquare,
+  Plus,
+  ScrollText,
+  School,
+  Search,
+  Tags,
+  UserRound,
+  Users,
+  Wallet,
+  HandCoins,
+  type LucideIcon,
+} from 'lucide-react';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  /** Small status dot: action (needs you), waiting, done, neutral. */
+  tone?: 'action' | 'waiting' | 'done' | 'neutral';
+  count?: number;
+  icon?: LucideIcon;
+}
+export interface NavGroup {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  /** Route prefixes that belong to this group (opens it when active). */
+  match: string[];
+  items: NavItem[];
+}
+
+const short = (t: string) => t.replace(/ · .*$/, '');
+
+export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
+  const mine = s.assignments.filter((a) => a.personId === ME);
+  const order = (st: string) => (isAwaitingMember(st as never) ? 0 : isAwaitingStaff(st as never) ? 1 : 2);
+  const sorted = [...mine].sort((a, b) => order(a.state) - order(b.state) || a.dueAt - b.dueAt);
+  const pendingCv = s.cvReviewStarted ? s.cvProposals.filter((c) => c.state === 'pending').length : 0;
+  const resources = s.resources.filter((r) => !r.archived && r.versions.length > 0);
+  return {
+    home: { to: '/', label: 'Lo siguiente', icon: House, count: mine.filter((a) => isAwaitingMember(a.state)).length },
+    groups: [
+      {
+        id: 'gestiones',
+        label: 'Gestiones',
+        icon: FileText,
+        match: ['/gestiones'],
+        items: sorted.map((a) => ({
+          to: `/gestiones/${a.id}`,
+          label: short(s.requestDefinitions.find((d) => d.id === a.requestId)?.title ?? 'Gestión'),
+          tone: STATE_TONE[a.state],
+        })),
+      },
+      {
+        id: 'trayectoria',
+        label: 'Trayectoria',
+        icon: GraduationCap,
+        match: ['/trayectoria'],
+        items: [
+          { to: '/trayectoria/sobre-ti', label: 'Sobre ti', icon: UserRound },
+          { to: '/trayectoria/educacion', label: 'Educación', icon: School },
+          { to: '/trayectoria/experiencia', label: 'Experiencia', icon: Briefcase },
+          { to: '/trayectoria/cv', label: 'Cambios del CV', icon: FileUp, count: pendingCv || undefined },
+          { to: '/trayectoria/reporte', label: 'Reporte 2026-2', icon: CalendarCheck },
+        ],
+      },
+      {
+        id: 'comunidad',
+        label: 'Comunidad',
+        icon: Users,
+        match: ['/comunidad'],
+        items: [
+          { to: '/comunidad', label: 'Mentorías', icon: HandHeart },
+          { to: '/comunidad/solicitudes', label: 'Mis solicitudes', icon: MessagesSquare },
+          { to: '/comunidad/reunion', label: 'Agendar reunión', icon: CalendarClock },
+        ],
+      },
+      {
+        id: 'recursos',
+        label: 'Recursos',
+        icon: BookOpen,
+        match: ['/recursos'],
+        items: [{ to: '/recursos', label: 'Buscar', icon: Search }, ...resources.map((r) => ({ to: `/recursos/${r.id}`, label: r.versions.at(-1)!.title, icon: ScrollText }))],
+      },
+    ],
+  };
+}
+
+export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[] } {
+  const queue = assignmentsAwaitingStaff(s);
+  return {
+    home: { to: '/staff', label: 'Por revisar', icon: Inbox, count: queue.length },
+    groups: [
+      {
+        id: 'revision',
+        label: 'Revisión',
+        icon: ClipboardList,
+        match: ['/staff/revision', '/staff/esperando'],
+        items: [
+          ...queue.map((a) => ({
+            to: `/staff/revision/${a.id}`,
+            label: `${personName(s, a.personId)} · ${short(s.requestDefinitions.find((d) => d.id === a.requestId)?.title ?? '')}`,
+            tone: 'waiting' as const,
+          })),
+          { to: '/staff/esperando', label: 'Esperando a miembros', icon: Hourglass },
+        ],
+      },
+      {
+        id: 'solicitudes',
+        label: 'Solicitudes',
+        icon: ListChecks,
+        match: ['/staff/solicitudes'],
+        items: [
+          ...s.requestDefinitions.map((d) => ({ to: `/staff/solicitudes/${d.id}`, label: short(d.title), icon: FileText })),
+          { to: '/staff/solicitudes/nueva', label: 'Nueva solicitud', icon: Plus },
+        ],
+      },
+      {
+        id: 'beneficios',
+        label: 'Beneficios',
+        icon: Wallet,
+        match: ['/staff/beneficios'],
+        items: [
+          { to: '/staff/beneficios/asignaciones', label: 'Asignaciones', icon: UserRound },
+          { to: '/staff/beneficios/categorias', label: 'Categorías', icon: Tags },
+          { to: '/staff/beneficios/pago', label: 'Registrar un pago', icon: HandCoins },
+          { to: '/staff/beneficios/asignar', label: 'Asignar a una persona', icon: Plus },
+          { to: '/staff/beneficios/nueva', label: 'Nueva categoría', icon: Plus },
+        ],
+      },
+      {
+        id: 'recursos-staff',
+        label: 'Recursos',
+        icon: Library,
+        match: ['/staff/recursos'],
+        items: [
+          ...s.resources.map((r) => ({ to: `/staff/recursos/${r.id}`, label: r.draft?.title || r.versions.at(-1)?.title || 'Sin título', icon: ScrollText })),
+          { to: '/staff/recursos/nuevo', label: 'Nuevo recurso', icon: Plus },
+        ],
+      },
+    ],
+  };
+}
+
+function Dot({ tone }: { tone?: NavItem['tone'] }) {
+  if (!tone) return null;
+  return <span className="side-dot" data-tone={tone} aria-hidden="true" />;
+}
+
+function ItemLink({ item, current }: { item: NavItem; current: boolean }) {
+  return (
+    <Link to={item.to} className="side-link" aria-current={current ? 'page' : undefined}>
+      {item.icon ? <item.icon className="side-icon" size={18} strokeWidth={2} aria-hidden="true" /> : <Dot tone={item.tone} />}
+      <span className="side-label">{item.label}</span>
+      {item.count ? <span className="side-count">{item.count}</span> : null}
+    </Link>
+  );
+}
+
+function Group({ group, pathname, open, onToggle }: { group: NavGroup; pathname: string; open: boolean; onToggle: () => void }) {
+  const id = `group-${group.id}`;
+  const attention = group.items.filter((i) => i.tone === 'action').length;
+  return (
+    <li className="side-group" data-open={open || undefined}>
+      <button type="button" className="side-group-toggle" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <group.icon className="side-icon" size={18} strokeWidth={2} aria-hidden="true" />
+        <span className="side-group-label">{group.label}</span>
+        {!open && attention > 0 && <span className="side-count">{attention}</span>}
+        <ChevronDown className="side-chevron" size={16} aria-hidden="true" />
+      </button>
+      <ul id={id} className="side-items" hidden={!open}>
+        {group.items.map((i) => (
+          <li key={i.to}>
+            <ItemLink item={i} current={pathname === i.to} />
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+export function Sidebar({ role, footer }: { role: Role; footer: ReactNode }) {
+  const s = useAppState();
+  const { pathname } = useLocation();
+  const nav = role === 'staff' ? staffNav(s) : memberNav(s);
+  const activeGroup = nav.groups.find((g) => g.items.some((i) => i.to === pathname) || g.match.some((m) => pathname.startsWith(m)));
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+
+  // The group holding the current page is always open when you arrive at it.
+  useEffect(() => {
+    if (activeGroup) setOpen((o) => (o[activeGroup.id] ? o : { ...o, [activeGroup.id]: true }));
+  }, [activeGroup?.id, pathname]);
+
+  return (
+    <nav className="side-nav" aria-label="Principal">
+      <ul className="side-list">
+        <li>
+          <ItemLink item={nav.home} current={pathname === nav.home.to} />
+        </li>
+        {nav.groups.map((g) => (
+          <Group key={g.id} group={g} pathname={pathname} open={!!open[g.id]} onToggle={() => setOpen((o) => ({ ...o, [g.id]: !o[g.id] }))} />
+        ))}
+      </ul>
+      <div className="side-footer">{footer}</div>
+    </nav>
+  );
+}

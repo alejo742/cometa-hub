@@ -6,6 +6,7 @@ import { isAwaitingMember } from '../domain/requests';
 import { formatInZone } from '../domain/time';
 import type { Resource } from '../domain/types';
 import { EmptyState, Field, PageHead, Pill } from '../ui/components';
+import { CalendarPlus, ExternalLink } from 'lucide-react';
 import { todayIso } from '../data/clock';
 
 const KIND_LABEL = { policy: 'Política', guide: 'Guía', booking: 'Citas', recording: 'Grabación' } as const;
@@ -45,57 +46,46 @@ export function ResourcesList() {
     .sort((a, b) => linkedTo(b).length - linkedTo(a).length);
 
   return (
-    <div className="stack-lg">
-      <PageHead eyebrow="Recursos" title="Lo que necesitas saber" lede="Políticas, guías y puntos de contacto, con responsable y fecha de revisión." />
-      <div className="stack">
-        <Field id="rq" label="Buscar recursos">
-          <input id="rq" className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ej.: comprobante, vivienda, CV" />
+    <div className="stack">
+      <PageHead title="Recursos" />
+      <Field id="rq" label="Buscar">
+        <input id="rq" className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Comprobante, vivienda, CV…" />
+      </Field>
+      <div className="field-grid filters">
+        <Field id="audience" label="Audiencia">
+          <select id="audience" className="select" value={audience} onChange={(e) => setAudience(e.target.value)}>
+            {audiences.map((a) => (
+              <option key={a} value={a}>
+                {a === 'todas' ? 'Todas' : a}
+              </option>
+            ))}
+          </select>
         </Field>
-        <div className="field-grid filters">
-          <Field id="audience" label="Audiencia">
-            <select id="audience" className="select" value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {audiences.map((a) => (
-                <option key={a} value={a}>
-                  {a === 'todas' ? 'Todas las audiencias' : a}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field id="topic" label="Tema">
-            <select id="topic" className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
-              <option value="">Todos los temas</option>
-              {topics.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <p className="small muted" aria-live="polite">
-          {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
-        </p>
+        <Field id="topic" label="Tema">
+          <select id="topic" className="select" value={topic} onChange={(e) => setTopic(e.target.value)}>
+            <option value="">Todos</option>
+            {topics.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </Field>
       </div>
       {results.length === 0 ? (
-        <EmptyState title="Sin resultados">Prueba con menos palabras o quita un filtro.</EmptyState>
+        <EmptyState title="Sin resultados" />
       ) : (
-        <ul className="grid-3 list">
+        <ul className="rows" aria-live="polite">
           {results.map((r) => {
             const v = r.versions.at(-1)!;
-            const links = linkedTo(r);
-            const overdue = v.reviewBy < today();
+            const linked = linkedTo(r).length > 0;
             return (
               <li key={r.id}>
-                <Link to={`/recursos/${r.id}`} className="card card-link stack" style={{ height: '100%', alignContent: 'start' }}>
-                  <div className="row">
+                <Link to={`/recursos/${r.id}`} className="result-link">
+                  <span className="row" style={{ gap: 'var(--s-2)' }}>
                     <Pill>{KIND_LABEL[r.kind]}</Pill>
-                    {r.restricted && <Pill tone="neutral">Reservado</Pill>}
-                    {links.length > 0 && <Pill tone="action">Para tu gestión</Pill>}
-                  </div>
-                  <h2>{v.title}</h2>
-                  <p className="small">{v.summary}</p>
-                  {links.length > 0 && <p className="small">Relevante para: {links.join(', ')}</p>}
-                  <p className="small muted">
-                    {v.owner} · v{v.version} · revisión {overdue ? 'pendiente desde' : 'antes de'} {v.reviewBy}
-                  </p>
+                    {linked && <Pill tone="action">Para tu gestión</Pill>}
+                  </span>
+                  <strong>{v.title}</strong>
+                  <span className="small muted">{v.summary}</span>
                 </Link>
               </li>
             );
@@ -127,85 +117,84 @@ export function ResourceDetail() {
   const overdue = v.reviewBy < today();
 
   return (
-    <div className="stack-lg">
-      <p className="small crumb">{fromAssignment ? <Link to={`/gestiones/${fromAssignment.id}`}>← Volver a «{fromDef?.title}»</Link> : <Link to="/recursos">← Recursos</Link>}</p>
-      <PageHead eyebrow={KIND_LABEL[r.kind]} title={v.title} lede={v.summary} />
-      <div className="split">
-        <article className="card stack">
-          {v.body.split('\n\n').map((para, i) => (
-            <p key={i} style={{ whiteSpace: 'pre-line' }} className={i === 0 ? 'small muted' : undefined}>
-              {para}
-            </p>
+    <div className="stack">
+      {fromAssignment && (
+        <p className="small">
+          <Link to={`/gestiones/${fromAssignment.id}`}>← {fromDef?.title}</Link>
+        </p>
+      )}
+      <PageHead
+        title={v.title}
+        meta={
+          <>
+            <Pill>{KIND_LABEL[r.kind]}</Pill>
+            <span>
+              v{v.version} · {v.owner}
+            </span>
+            {overdue && <Pill tone="warn">Revisión pendiente</Pill>}
+          </>
+        }
+      />
+      <article className="prose">
+        {v.body.split('\n\n').map((para, i) => (
+          <p key={i} style={{ whiteSpace: 'pre-line' }}>
+            {para}
+          </p>
+        ))}
+      </article>
+      {r.restricted && (
+        <div>
+          <button className="btn" disabled>
+            <CalendarPlus size={18} aria-hidden="true" /> Pedir una cita (próximamente)
+          </button>
+        </div>
+      )}
+      {v.externalUrl && (
+        <div>
+          <a href={v.externalUrl} target="_blank" rel="noreferrer noopener" className="btn btn-secondary">
+            Abrir enlace <ExternalLink size={16} aria-hidden="true" />
+          </a>
+        </div>
+      )}
+      {myAssignments.length > 0 && (
+        <p className="row" style={{ gap: 'var(--s-2)' }}>
+          <span className="small muted">Para:</span>
+          {myAssignments.map((a) => (
+            <Link key={a.id} to={`/gestiones/${a.id}`} style={{ fontWeight: 700 }}>
+              {s.requestDefinitions.find((d) => d.id === a.requestId)?.title}
+            </Link>
           ))}
-          {r.restricted && (
-            <div className="callout stack">
-              <p style={{ fontWeight: 700 }}>Punto de entrada reservado</p>
-              <p className="small">
-                En el piloto, este botón abriría el agendamiento del equipo de bienestar. Solo tú verías que lo usaste: no aparece en perfiles, calendarios compartidos ni historiales de gestiones. No guardamos motivos ni respuestas.
-              </p>
-              <div>
-                <button className="btn btn-small" disabled>
-                  Pedir una cita (no disponible en el prototipo)
-                </button>
-              </div>
-            </div>
-          )}
-          {v.externalUrl && (
-            <p>
-              <a href={v.externalUrl} target="_blank" rel="noreferrer noopener" className="btn btn-secondary">
-                Abrir enlace externo ↗
-              </a>
-              <span className="small muted" style={{ display: 'block', marginTop: 'var(--s-2)' }}>
-                Abrir este enlace no completa ninguna gestión.
-              </span>
-            </p>
-          )}
-        </article>
-        <aside className="stack">
-          <dl className="kv card-flat">
-            <dt>Responsable</dt>
-            <dd>{v.owner}</dd>
-            <dt>Para</dt>
-            <dd>{v.audiences.join(', ')}</dd>
-            <dt>Temas</dt>
-            <dd>{v.topics.join(', ')}</dd>
-            <dt>Versión</dt>
-            <dd>
-              {v.version} · publicada {formatInZone(v.publishedAt, me.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}
-            </dd>
-            <dt>Revisión</dt>
-            <dd>
-              {v.reviewBy} {overdue && <Pill tone="warn">Revisión pendiente</Pill>}
-            </dd>
-          </dl>
-          {myAssignments.length > 0 && (
-            <div className="card yellow stack">
-              <p className="eyebrow">Te sirve para</p>
-              {myAssignments.map((a) => (
-                <Link key={a.id} to={`/gestiones/${a.id}`} style={{ fontWeight: 700 }}>
-                  {s.requestDefinitions.find((d) => d.id === a.requestId)?.title}
-                </Link>
-              ))}
-            </div>
-          )}
+        </p>
+      )}
+      <details className="history">
+        <summary>Detalles</summary>
+        <dl className="kv">
+          <dt>Responsable</dt>
+          <dd>{v.owner}</dd>
+          <dt>Para</dt>
+          <dd>{v.audiences.join(', ')}</dd>
+          <dt>Temas</dt>
+          <dd>{v.topics.join(', ')}</dd>
+          <dt>Publicado</dt>
+          <dd>{formatInZone(v.publishedAt, me.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+          <dt>Revisar antes de</dt>
+          <dd>{v.reviewBy}</dd>
+          <dt>Cambios</dt>
+          <dd>{v.changeNote}</dd>
           {r.versions.length > 1 && (
-            <details className="card-flat">
-              <summary style={{ cursor: 'pointer' }}>Versiones anteriores ({r.versions.length - 1})</summary>
-              <ul className="small">
+            <>
+              <dt>Anteriores</dt>
+              <dd>
                 {r.versions
                   .slice(0, -1)
                   .reverse()
-                  .map((pv) => (
-                    <li key={pv.version}>
-                      v{pv.version} · {pv.changeNote}
-                    </li>
-                  ))}
-              </ul>
-            </details>
+                  .map((pv) => `v${pv.version}: ${pv.changeNote}`)
+                  .join(' · ')}
+              </dd>
+            </>
           )}
-          <p className="small muted">Cambios de esta versión: {v.changeNote}</p>
-        </aside>
-      </div>
+        </dl>
+      </details>
     </div>
   );
 }

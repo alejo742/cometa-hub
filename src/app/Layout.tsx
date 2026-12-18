@@ -1,75 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp, type Role } from './AppContext';
 import { useSession } from './Session';
 import { backendConfigured } from '../lib/supabase';
 import { EmptyState } from '../ui/components';
+import { Sidebar } from './Sidebar';
+import { LogIn, LogOut, Menu, Settings, Sparkles, X } from 'lucide-react';
 
-const MEMBER_NAV = [
-  { to: '/', label: 'Mi espacio', end: true },
-  { to: '/gestiones', label: 'Mis gestiones' },
-  { to: '/comunidad', label: 'Comunidad' },
-  { to: '/recursos', label: 'Recursos' },
-  { to: '/trayectoria', label: 'Mi trayectoria' },
-];
-
-const STAFF_NAV = [
-  { to: '/staff', label: 'Revisión', end: true, also: ['/staff/revision/'] },
-  { to: '/staff/solicitudes', label: 'Solicitudes' },
-  { to: '/staff/beneficios', label: 'Beneficios' },
-  { to: '/staff/recursos', label: 'Recursos' },
-];
-
-type NavItem = { to: string; label: string; end?: boolean; also?: string[] };
-
-/** Active when on the item's route, a child route (unless `end`), or one of its `also` prefixes. */
-export function isNavActive(item: NavItem, pathname: string): boolean {
-  if (pathname === item.to) return true;
-  if (item.also?.some((p) => pathname.startsWith(p))) return true;
-  return !item.end && pathname.startsWith(item.to.endsWith('/') ? item.to : `${item.to}/`);
-}
-
-function Nav({ items }: { items: NavItem[] }) {
-  const { variant } = useApp();
-  const v = variant('navigation');
-  const list = useRef<HTMLUListElement>(null);
-  const location = useLocation();
-  const [box, setBox] = useState<{ x: number; w: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = list.current?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
-      setBox(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
-      // On phones the tabs scroll sideways: bring the active one into view (horizontal only).
-      const scroller = list.current?.parentElement;
-      if (el && scroller && scroller.scrollWidth > scroller.clientWidth) {
-        const left = el.offsetLeft - scroller.scrollLeft;
-        if (left < 0 || left + el.offsetWidth > scroller.clientWidth - 40) scroller.scrollLeft = el.offsetLeft - 16;
-      }
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [location.pathname, items]);
-
-  const indicator = v === 'a' || v === 'off';
+function Wordmark({ to }: { to: string }) {
   return (
-    <nav className="main-nav" aria-label="Principal">
-      <ul className="nav-list" ref={list}>
-        {indicator && box && <li aria-hidden="true" className="nav-indicator" data-variant={v} style={{ width: box.w, transform: `translateX(${box.x}px)` }} />}
-        {items.map((i) => (
-          <li key={i.to}>
-            <Link
-              to={i.to}
-              aria-current={isNavActive(i, location.pathname) ? 'page' : undefined}
-              className={!indicator ? 'nav-static' : undefined}
-            >
-              {i.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <Link to={to} className="wordmark">
+      cometa<span>·</span>hub
+    </Link>
   );
 }
 
@@ -83,117 +25,115 @@ export function Layout() {
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   const first = useRef(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
-  // Move focus to the new page title on navigation, for keyboard and screen-reader users.
+  // On navigation: close the phone menu and move focus to the new screen's title.
   useEffect(() => {
+    setMenuOpen(false);
     if (first.current) {
       first.current = false;
       return;
     }
-    const h = mainRef.current?.querySelector<HTMLElement>('[data-page-title]');
-    h?.focus({ preventScroll: false });
+    mainRef.current?.querySelector<HTMLElement>('[data-page-title]')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   const switchRole = (r: Role) => {
     setRole(r);
-    announce(r === 'staff' ? 'Vista de staff (control de prototipo).' : 'Vista de miembro (control de prototipo).');
+    announce(r === 'staff' ? 'Vista de staff.' : 'Vista de miembro.');
     navigate(r === 'staff' ? '/staff' : '/');
   };
 
   const isStaffPath = location.pathname.startsWith('/staff');
-  const reveal = variant('navigation') === 'b' ? 'b' : undefined;
+  const home = role === 'staff' ? '/staff' : '/';
+
+  const footer = (
+    <>
+      <div className="side-footer-links">
+        <Link to="/ajustes" aria-current={location.pathname === '/ajustes' ? 'page' : undefined}>
+          <Settings size={16} aria-hidden="true" /> Ajustes
+        </Link>
+        <Link to="/motion" aria-current={location.pathname === '/motion' ? 'page' : undefined}>
+          <Sparkles size={16} aria-hidden="true" /> Movimiento
+        </Link>
+        {connected ? (
+          <button type="button" className="link-button" onClick={() => void session.signOut()}>
+            <LogOut size={16} aria-hidden="true" /> Salir
+          </button>
+        ) : (
+          backendConfigured && (
+            <button type="button" className="link-button" onClick={session.leaveDemo}>
+              <LogIn size={16} aria-hidden="true" /> Entrar
+            </button>
+          )
+        )}
+      </div>
+      {canStaff && !staffOnly && (
+        <fieldset className="view-switch">
+          <legend className="sr-only">Ver como</legend>
+          {(['member', 'staff'] as Role[]).map((r) => (
+            <label key={r}>
+              <input type="radio" name="role" value={r} checked={role === r} onChange={() => switchRole(r)} />
+              {r === 'member' ? 'Miembro' : 'Staff'}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
+  );
 
   return (
-    <>
+    <div className="shell" data-menu={menuOpen || undefined}>
       <a href="#main" className="skip-link">
         Saltar al contenido
       </a>
-      <div className="proto-banner" data-mode={connected ? 'connected' : 'demo'}>
-        {connected && session.state.kind === 'ready' ? (
-          <p>
-            <strong>Piloto conectado</strong> · tus gestiones, trayectoria y recursos se guardan en el servidor. Comunidad y reuniones siguen simuladas.{' '}
-            <span className="small">
-              {session.state.email} ·{' '}
-              <button type="button" className="link-button" onClick={() => void session.signOut()}>
-                Cerrar sesión
-              </button>
-            </span>
-          </p>
-        ) : (
-          <p>
-            <strong>Demo</strong> · datos sintéticos · nada se envía, sube ni agenda de verdad.
-            {backendConfigured && (
-              <>
-                {' '}
-                <button type="button" className="link-button" onClick={session.leaveDemo}>
-                  Iniciar sesión
-                </button>
-              </>
-            )}
-          </p>
-        )}
-        {canStaff && !staffOnly && (
-        <div className="role-switch">
-          <span className="small">{connected ? 'Tienes rol de equipo:' : 'Control de prototipo (no es seguridad):'}</span>
-          <fieldset>
-            <legend>Ver como</legend>
-            {(['member', 'staff'] as Role[]).map((r) => (
-              <label key={r}>
-                <input type="radio" name="role" value={r} checked={role === r} onChange={() => switchRole(r)} />
-                {r === 'member' ? 'Miembro' : 'Staff'}
-              </label>
-            ))}
-          </fieldset>
-        </div>
-        )}
-      </div>
-      <header className="site-header">
-        <div className="header-row">
-          <Link to={role === 'staff' ? '/staff' : '/'} className="wordmark">
-            <span className="wordmark-text">
-              cometa<span>·</span>hub
-            </span>
-            <span className="wordmark-tag">marca provisional</span>
-            <span className="sr-only">, ir al inicio</span>
-          </Link>
-          <div className="header-tools">
-            <Link to="/motion">
-              <span className="long">Laboratorio de movimiento</span>
-              <span className="short">Movimiento</span>
-            </Link>
-            <Link to="/ajustes">Ajustes</Link>
-          </div>
-        </div>
-        <Nav items={role === 'staff' ? STAFF_NAV : MEMBER_NAV} />
+      <header className="topbar">
+        <Wordmark to={home} />
+        <button
+          ref={menuButton}
+          type="button"
+          className="menu-button"
+          aria-expanded={menuOpen}
+          aria-controls="sidebar"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          {menuOpen ? 'Cerrar' : 'Menú'}
+        </button>
       </header>
-      {!connected && role === 'member' && isStaffPath && (
-        <div className="page" style={{ paddingBottom: 0 }}>
-          <div className="callout" data-tone="warn">
-            Estás viendo una pantalla de staff con la vista de miembro. En producción, el servidor bloquearía este acceso.
-          </div>
+      <aside id="sidebar" className="sidebar">
+        <div className="sidebar-brand">
+          <Wordmark to={home} />
         </div>
-      )}
-      <main id="main" ref={mainRef}>
-        <div key={location.pathname} className={isStaffPath ? 'staff' : undefined}>
-          <div className="page" data-reveal={reveal}>
-            {staffOnly && !isStaffPath && !['/motion', '/ajustes'].includes(location.pathname) ? (
-              <Navigate to="/staff" replace />
-            ) : connected && !canStaff && isStaffPath ? (
-              <EmptyState title="Esta sección es solo para el equipo">
-                <Link to="/">Ir a Mi espacio</Link>
-              </EmptyState>
-            ) : (
-              <Outlet />
-            )}
-          </div>
+        <Sidebar role={role} footer={footer} />
+      </aside>
+      {menuOpen && <button type="button" className="scrim" aria-label="Cerrar menú" onClick={() => setMenuOpen(false)} />}
+      <main id="main" ref={mainRef} className="content">
+        <div key={location.pathname} className="screen" data-reveal={variant('navigation') === 'b' ? 'b' : undefined}>
+          {staffOnly && !isStaffPath && !['/motion', '/ajustes'].includes(location.pathname) ? (
+            <Navigate to="/staff" replace />
+          ) : connected && !canStaff && isStaffPath ? (
+            <EmptyState title="Solo para el equipo" level="h1">
+              <Link to="/">Volver</Link>
+            </EmptyState>
+          ) : (
+            <Outlet />
+          )}
         </div>
       </main>
-      <footer className="site-footer">
-        <div>
-          Cometa Hub · prototipo local con datos ficticios. Colores y nombres de fuentes verificados del sitio público; tipografía de titulares y marca son provisionales.
-        </div>
-      </footer>
-    </>
+    </div>
   );
 }

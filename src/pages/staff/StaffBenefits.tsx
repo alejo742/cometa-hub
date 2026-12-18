@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useApp, useAppState } from '../../app/AppContext';
 import { STAFF_REVIEWER } from '../../data/fixtures';
 import { awardSummary, personName } from '../../data/selectors';
@@ -34,7 +35,7 @@ function NewBenefitForm() {
 
   return (
     <form
-      className="card stack"
+      className="stack"
       onSubmit={async (e) => {
         e.preventDefault();
         setError('');
@@ -49,15 +50,14 @@ function NewBenefitForm() {
           createdBy: STAFF_REVIEWER,
         });
         if (!r.ok) return setError(r.error);
-        setOk(`Categoría «${r.value.label}» creada como datos, sin cambiar código. Ya puedes asignarla y usarla en solicitudes.`);
+        setOk(`Categoría «${r.value.label}» creada.`);
         announce('Nueva categoría de beneficio creada.');
         setCode('');
         setLabel('');
         setPurpose('');
       }}
     >
-      <h2 className="section-title">Nueva categoría de beneficio</h2>
-      <p className="small muted">Ejemplo sintético para probar: «Congresos académicos», reembolso por evento.</p>
+      <PageHead title="Nueva categoría" />
       <div className="field-grid">
         <Field id="bcode" label="Código">
           <input id="bcode" className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CONGRESO" />
@@ -139,7 +139,7 @@ function NewBenefitForm() {
   );
 }
 
-function AwardTools() {
+function AssignForm() {
   const s = useAppState();
   const { announce } = useApp();
   const members = s.people.filter((p) => p.lifecycle !== 'staff');
@@ -149,106 +149,124 @@ function AwardTools() {
   const [amount, setAmount] = useState('');
   const [periodLabel, setPeriodLabel] = useState('2026-27');
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const [payAward, setPayAward] = useState('');
-  const [payAmount, setPayAmount] = useState('');
-
   return (
-    <div className="grid-2">
-      <form
-        className="card stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const p = parseMajorToMinor(amount, currency);
-          if (!p.ok) return setMsg({ tone: 'error', text: p.error });
-          const r = await api.createAward(personId, benefitId, p.value, periodLabel, 'Asignación explícita creada en el prototipo.');
-          setMsg(r.ok ? { tone: 'ok', text: 'Asignación creada. No determina elegibilidad de nadie más.' } : { tone: 'error', text: r.error });
-          if (r.ok) announce('Asignación creada.');
-        }}
-      >
-        <h2 className="section-title">Asignar a una persona</h2>
-        <div className="field-grid">
-          <Field id="ap" label="Persona">
-            <select id="ap" className="select" value={personId} onChange={(e) => setPersonId(e.target.value)}>
-              {members.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.preferredName}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field id="ab" label="Beneficio">
-            <select id="ab" className="select" value={benefitId} onChange={(e) => setBenefitId(e.target.value)}>
-              {s.benefitDefinitions.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field id="aa" label="Monto (sintético)">
-            <input id="aa" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </Field>
-          <Field id="ac" label="Moneda">
-            <select id="ac" className="select" value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)}>
-              {SUPPORTED_CURRENCIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </Field>
-          <Field id="aper" label="Periodo">
-            <input id="aper" className="input" value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} />
-          </Field>
-        </div>
-        {msg && <Callout tone={msg.tone}>{msg.text}</Callout>}
-        <div>
-          <Button kind="primary" type="submit">
-            Crear asignación
-          </Button>
-        </div>
-      </form>
-      <form
-        className="card stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const aw = s.awards.find((a) => a.id === payAward);
-          if (!aw) return setMsg({ tone: 'error', text: 'Elige una asignación.' });
-          const p = parseMajorToMinor(payAmount, aw.amount.currency);
-          if (!p.ok) return setMsg({ tone: 'error', text: p.error });
-          const r = await api.recordDisbursement(aw.id, p.value, todayIso(), 'Registro manual en el prototipo.');
-          setMsg(r.ok ? { tone: 'ok', text: 'Pago registrado (sintético). Es independiente de aprobar evidencia.' } : { tone: 'error', text: r.error });
-        }}
-      >
-        <h2 className="section-title">Registrar un pago</h2>
-        <p className="small muted">Registro manual de un pago ya hecho por fuera. No mueve dinero.</p>
-        <Field id="pa" label="Asignación">
-          <select id="pa" className="select" value={payAward} onChange={(e) => setPayAward(e.target.value)}>
-            <option value="">Elige…</option>
-            {s.awards.map((a) => (
-              <option key={a.id} value={a.id}>
-                {personName(s, a.personId)} · {s.benefitDefinitions.find((b) => b.id === a.benefitId)?.label} · {a.amount.currency}
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const p = parseMajorToMinor(amount, currency);
+        if (!p.ok) return setMsg({ tone: 'error', text: p.error });
+        const r = await api.createAward(personId, benefitId, p.value, periodLabel, 'Asignación explícita creada en el prototipo.');
+        setMsg(r.ok ? { tone: 'ok', text: 'Asignación creada.' } : { tone: 'error', text: r.error });
+        if (r.ok) announce('Asignación creada.');
+      }}
+    >
+      <PageHead title="Asignar a una persona" />
+      <div className="field-grid">
+        <Field id="ap" label="Persona">
+          <select id="ap" className="select" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+            {members.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.preferredName}
               </option>
             ))}
           </select>
         </Field>
-        <Field id="pm" label="Monto en la moneda de la asignación">
-          <input id="pm" className="input" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+        <Field id="ab" label="Beneficio">
+          <select id="ab" className="select" value={benefitId} onChange={(e) => setBenefitId(e.target.value)}>
+            {s.benefitDefinitions.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </select>
         </Field>
-        <div>
-          <Button type="submit">Registrar pago</Button>
-        </div>
-      </form>
-    </div>
+        <Field id="aa" label="Monto">
+          <input id="aa" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field id="ac" label="Moneda">
+          <select id="ac" className="select" value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)}>
+            {SUPPORTED_CURRENCIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Field>
+        <Field id="aper" label="Periodo">
+          <input id="aper" className="input" value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} />
+        </Field>
+      </div>
+      {msg && <Callout tone={msg.tone}>{msg.text}</Callout>}
+      <div>
+        <Button kind="primary" type="submit">
+          Crear asignación
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PaymentForm() {
+  const s = useAppState();
+  const { announce } = useApp();
+  const [payAward, setPayAward] = useState('');
+  const [payAmount, setPayAmount] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const aw = s.awards.find((a) => a.id === payAward);
+        if (!aw) return setMsg({ tone: 'error', text: 'Elige una asignación.' });
+        const p = parseMajorToMinor(payAmount, aw.amount.currency);
+        if (!p.ok) return setMsg({ tone: 'error', text: p.error });
+        const r = await api.recordDisbursement(aw.id, p.value, todayIso(), 'Registro manual en el prototipo.');
+        setMsg(r.ok ? { tone: 'ok', text: 'Pago registrado.' } : { tone: 'error', text: r.error });
+        if (r.ok) announce('Pago registrado.');
+      }}
+    >
+      <PageHead title="Registrar un pago" />
+      <Field id="pa" label="Asignación">
+        <select id="pa" className="select" value={payAward} onChange={(e) => setPayAward(e.target.value)}>
+          <option value="">Elige…</option>
+          {s.awards.map((a) => (
+            <option key={a.id} value={a.id}>
+              {personName(s, a.personId)} · {s.benefitDefinitions.find((b) => b.id === a.benefitId)?.label} · {a.amount.currency}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="pm" label="Monto">
+        <input id="pm" className="input" inputMode="decimal" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+      </Field>
+      {msg && <Callout tone={msg.tone}>{msg.text}</Callout>}
+      <div>
+        <Button kind="primary" type="submit">
+          Registrar pago
+        </Button>
+      </div>
+    </form>
   );
 }
 
 export function StaffBenefits() {
-  const s = useAppState();
-  const summaries = s.awards.map((a) => awardSummary(s, a));
-  const awardTotals = totalsByCurrency(s.awards.map((a) => a.amount));
-
+  const { section = 'asignaciones' } = useParams();
   return (
-    <div className="stack-lg">
-      <PageHead eyebrow="Staff · beneficios" title="Beneficios y evidencia" lede="Categorías configurables, asignaciones explícitas por persona y pagos registrados por separado. Montos sintéticos." />
+    <div className="stack">
+      {section === 'asignaciones' && <Awards />}
+      {section === 'categorias' && <Categories />}
+      {section === 'asignar' && <AssignForm />}
+      {section === 'pago' && <PaymentForm />}
+      {section === 'nueva' && <NewBenefitForm />}
+    </div>
+  );
+}
+
+function Categories() {
+  const s = useAppState();
+  return (
+    <>
+      <PageHead title="Categorías" />
 
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
         <table className="compact">
@@ -278,14 +296,17 @@ export function StaffBenefits() {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
 
-      <section className="stack" aria-labelledby="awards">
-        <h2 id="awards" className="section-title">
-          Asignaciones por persona
-        </h2>
-        <p className="small muted">
-          Total asignado por moneda (nunca sumamos monedas distintas): {awardTotals.map((m) => formatMoney(m)).join(' · ')}. «Por documentar» compara adelantos registrados con evidencia aprobada; no es un saldo bancario.
-        </p>
+function Awards() {
+  const s = useAppState();
+  const summaries = s.awards.map((a) => awardSummary(s, a));
+  const awardTotals = totalsByCurrency(s.awards.map((a) => a.amount));
+  return (
+    <>
+      <PageHead title="Asignaciones" meta={<span>Total: {awardTotals.map((m) => formatMoney(m)).join(' · ')}</span>} />
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabla (desplázate si no cabe)">
           <table className="compact">
             <thead>
@@ -297,7 +318,7 @@ export function StaffBenefits() {
                 <th scope="col" className="num">Programado</th>
                 <th scope="col" className="num">Evidencia aprobada</th>
                 <th scope="col" className="num">En revisión</th>
-                <th scope="col" className="num">Por documentar / por pagar</th>
+                <th scope="col" className="num">Por documentar</th>
               </tr>
             </thead>
             <tbody>
@@ -316,8 +337,8 @@ export function StaffBenefits() {
                     <td className="num">{x.evidenceRequired ? formatMoney(x.acceptedEvidence) : 'No requiere'}</td>
                     <td className="num">{x.evidenceRequired ? formatMoney(x.pendingEvidence) : '—'}</td>
                     <td className="num">
-                      {x.remainingToDocument ? `Por documentar: ${formatMoney(x.remainingToDocument)}` : x.approvedNotYetPaid ? `Aprobado sin pago registrado: ${formatMoney(x.approvedNotYetPaid)}` : '—'}
-                      {x.otherCurrencyEvidence.length > 0 && <div className="small changed-note">Evidencia en otra moneda: {x.otherCurrencyEvidence.map((m) => formatMoney(m)).join(', ')} (sin convertir)</div>}
+                      {x.remainingToDocument ? formatMoney(x.remainingToDocument) : x.approvedNotYetPaid ? `Por pagar: ${formatMoney(x.approvedNotYetPaid)}` : '—'}
+                      {x.otherCurrencyEvidence.length > 0 && <div className="small changed-note">Otra moneda: {x.otherCurrencyEvidence.map((m) => formatMoney(m)).join(', ')}</div>}
                     </td>
                   </tr>
                 );
@@ -325,16 +346,11 @@ export function StaffBenefits() {
             </tbody>
           </table>
         </div>
-        <p className="small muted">Diego y Sofía son parte de la comunidad con ayuda universitaria y no tienen asignaciones de Cometa: la membresía no implica un beneficio.</p>
-        {s.coverageNotes.map((c) => (
-          <p key={c.id} className="small">
-            Cobertura registrada · {personName(s, c.personId)} · {s.benefitDefinitions.find((b) => b.id === c.benefitId)?.label}: {c.reason}
-          </p>
-        ))}
-      </section>
-
-      <AwardTools />
-      <NewBenefitForm />
-    </div>
+      {s.coverageNotes.map((c) => (
+        <p key={c.id} className="small muted">
+          {personName(s, c.personId)} · {s.benefitDefinitions.find((b) => b.id === c.benefitId)?.label}: {c.reason}
+        </p>
+      ))}
+    </>
   );
 }

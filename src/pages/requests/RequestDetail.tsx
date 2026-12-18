@@ -5,7 +5,7 @@ import { ME } from '../../data/fixtures';
 import { newId } from '../../data/repository';
 import { latestRevision } from '../../data/selectors';
 import { isAwaitingMember, isOverdue } from '../../domain/requests';
-import { formatInZone, zoneLabel } from '../../domain/time';
+import { formatInZone } from '../../domain/time';
 import type { SubmissionRevision } from '../../domain/types';
 import { SubmissionConfirmation } from '../../ui/Celebration';
 import { Button, ButtonLink, Callout, EmptyState, Field, PageHead, Pill, StatePill } from '../../ui/components';
@@ -47,117 +47,61 @@ export function RequestDetail() {
   };
   const latest = latestRevision(sub);
 
+  const due = formatInZone(a.dueAt, a.timeZone, { weekday: 'long', day: 'numeric', month: 'long' });
+  const policy = resources[0]?.versions.at(-1);
+
   return (
-    <div className="stack-lg">
-      <p className="small crumb">
-        <Link to="/gestiones">← Mis gestiones</Link>
-      </p>
+    <div className="stack">
       <PageHead
-        eyebrow={benefit ? `Beneficio: ${benefit.label}` : 'Gestión'}
         title={def.title}
-        lede={def.description}
         meta={
           <>
             <StatePill state={a.state} />
             {isOverdue(a, clockNow()) && <Pill tone="warn">Venció</Pill>}
+            {canAct && <span>Vence el {due}</span>}
           </>
         }
       />
+      {canAct && def.description && <p className="lead">{def.description}</p>}
+      {canAct && policy && (
+        <p className="small">
+          Lee:{' '}
+          <Link to={`/recursos/${resources[0]!.id}?desde=${a.id}`} style={{ fontWeight: 700 }}>
+            {policy.title}
+          </Link>
+        </p>
+      )}
 
-      <div className="split">
-        <div className="stack-lg">
-          <dl className="kv card-flat">
-            <dt>Vence</dt>
-            <dd>
-              {formatInZone(a.dueAt, a.timeZone, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} ({zoneLabel(a.timeZone)})
-            </dd>
-            <dt>Responsable</dt>
-            <dd>{def.owner}</dd>
-            <dt>Respuesta</dt>
-            <dd>{def.responseRequired ? 'Obligatoria' : 'Opcional'}</dd>
-            {def.kind === 'response' && (
-              <>
-                <dt>Asistencia</dt>
-                <dd>{def.attendanceRequired ? 'Obligatoria' : 'Opcional'}</dd>
-              </>
-            )}
-            <dt>Se completa</dt>
-            <dd>{def.completionRule === 'staff_verified' ? 'Cuando el equipo lo verifica' : 'Con tu confirmación (autodeclarado)'}</dd>
-            {a.basis && (
-              <>
-                <dt>Motivo</dt>
-                <dd>{a.basis}</dd>
-              </>
-            )}
-          </dl>
-
-          {justSubmitted && (
-            <div ref={confirmRef}>
-              <SubmissionConfirmation title={justSubmitted.replayed ? 'Ya teníamos tu envío' : 'Recibimos tu envío'} reference={justSubmitted.rev.reference} play={!justSubmitted.replayed}>
-                <p style={{ marginTop: 'var(--s-3)' }}>
-                  Estado: <strong>{a.state === 'completed' ? 'Completado' : a.state === 'resubmitted' ? 'Reenviado, en espera de revisión' : 'Enviado, en espera de revisión'}</strong>.
-                  {def.completionRule === 'staff_verified' ? ' Te avisaremos aquí si hace falta un cambio.' : ''}
-                </p>
-                <div className="row" style={{ marginTop: 'var(--s-3)' }}>
-                  <ButtonLink to="/" kind="primary">
-                    Volver a Mi espacio
-                  </ButtonLink>
-                  <a href="#hist" className="btn btn-ghost">
-                    Ver historial
-                  </a>
-                </div>
-              </SubmissionConfirmation>
-            </div>
-          )}
-
-          {!justSubmitted && (canAct || formOpen) && def.kind === 'evidence' && <EvidenceForm assignment={a} def={def} benefit={benefit} onSubmitted={onSubmitted} />}
-          {!justSubmitted && canAct && def.kind === 'response' && <ResponseForm assignmentId={a.id} capacity={def.capacity} onSubmitted={onSubmitted} />}
-          {!justSubmitted && canAct && def.kind === 'conditional_document' && <ConditionalForm assignmentId={a.id} externalUrl={def.externalUrl} onSubmitted={onSubmitted} />}
-          {canAct && def.kind === 'profile_update' && (
-            <div className="card yellow stack">
-              <p>Esta gestión se completa desde tu trayectoria: revisa los cambios y confirma una foto fechada.</p>
-              <ButtonLink to="/trayectoria" kind="primary">
-                Ir a Mi trayectoria
+      {justSubmitted && (
+        <div ref={confirmRef}>
+          <SubmissionConfirmation title={justSubmitted.replayed ? 'Ya teníamos tu envío' : 'Recibimos tu envío'} reference={justSubmitted.rev.reference} play={!justSubmitted.replayed}>
+            <div className="row" style={{ marginTop: 'var(--s-4)' }}>
+              <ButtonLink to="/" kind="primary">
+                Lo siguiente
               </ButtonLink>
             </div>
-          )}
-          {!canAct && !justSubmitted && !(formOpen && def.kind === 'evidence') && (
-            <Callout tone={a.state === 'completed' ? 'ok' : undefined} title={a.state === 'completed' ? 'Listo' : a.state === 'not_applicable' ? 'Marcaste que no aplica' : a.state === 'waived' ? 'Exonerado por el equipo' : 'En espera de revisión'}>
-              {latest && <p>Referencia {latest.reference}</p>}
-              {a.basis && <p>Motivo: {a.basis}</p>}
-            </Callout>
-          )}
+          </SubmissionConfirmation>
         </div>
+      )}
 
-        <aside className="stack-lg" aria-label="Contexto">
-          <section className="card" aria-labelledby="policy">
-            <h2 id="policy" className="section-title">
-              Lee antes
-            </h2>
-            {resources.length === 0 ? (
-              <p className="muted">Esta gestión no tiene recursos vinculados.</p>
-            ) : (
-              <ul className="list">
-                {resources.map((r) => {
-                  const v = r!.versions.at(-1)!;
-                  return (
-                    <li key={r!.id}>
-                      <Link to={`/recursos/${r!.id}?desde=${a.id}`} style={{ fontWeight: 700 }}>
-                        {v.title}
-                      </Link>
-                      <p className="small">{v.summary}</p>
-                      <p className="small muted">
-                        Versión {v.version} · {v.owner}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-          <History assignment={a} submission={sub} tz={me.timeZone} />
-        </aside>
-      </div>
+      {!justSubmitted && (canAct || formOpen) && def.kind === 'evidence' && <EvidenceForm assignment={a} def={def} benefit={benefit} onSubmitted={onSubmitted} />}
+      {!justSubmitted && canAct && def.kind === 'response' && <ResponseForm assignmentId={a.id} capacity={def.capacity} onSubmitted={onSubmitted} />}
+      {!justSubmitted && canAct && def.kind === 'conditional_document' && <ConditionalForm assignmentId={a.id} externalUrl={def.externalUrl} onSubmitted={onSubmitted} />}
+      {canAct && def.kind === 'profile_update' && (
+        <div>
+          <ButtonLink to="/trayectoria/reporte" kind="primary">
+            Ir al reporte
+          </ButtonLink>
+        </div>
+      )}
+      {!canAct && !justSubmitted && !(formOpen && def.kind === 'evidence') && (
+        <Callout tone={a.state === 'completed' ? 'ok' : undefined}>
+          {latest ? <p>Referencia {latest.reference}</p> : <p>{a.state === 'not_applicable' ? 'No aplica' : a.state === 'waived' ? 'Exonerado' : 'En revisión'}</p>}
+          {a.basis && <p className="small">{a.basis}</p>}
+        </Callout>
+      )}
+
+      <History assignment={a} submission={sub} tz={me.timeZone} />
     </div>
   );
 }
@@ -173,10 +117,9 @@ function ResponseForm({ assignmentId, capacity, onSubmitted }: { assignmentId: s
       <h2 id="rsvp" className="section-title">
         ¿Asistirás?
       </h2>
-      <p>Tu respuesta es necesaria; asistir es opcional. Responder «no» también completa esta gestión.</p>
       {capacity && (
-        <p className="small">
-          Cupos: {capacity.seats - capacity.taken} de {capacity.seats} disponibles{full ? ' · lista de espera' : ''}.
+        <p className="small muted">
+          {capacity.seats - capacity.taken} de {capacity.seats} cupos{full ? ' · lista de espera' : ''}
         </p>
       )}
       <fieldset className="choices">
@@ -212,7 +155,6 @@ function ResponseForm({ assignmentId, capacity, onSubmitted }: { assignmentId: s
 
 function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmentId: string; externalUrl?: string; onSubmitted: (r: SubmissionRevision, replayed: boolean) => void }) {
   const { announce } = useApp();
-  const [opened, setOpened] = useState(false);
   const [done, setDone] = useState(false);
   const [mode, setMode] = useState<'changed' | 'na' | ''>('');
   const [basis, setBasis] = useState('No hubo cambios en mi información.');
@@ -220,7 +162,7 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
   const [error, setError] = useState('');
   const key = useRef(newId('idem'));
   return (
-    <section className="card stack" aria-labelledby="cond">
+    <section className="stack" aria-labelledby="cond">
       <h2 id="cond" className="section-title">
         ¿Cambió tu información?
       </h2>
@@ -228,11 +170,11 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
         <legend className="sr-only">Elige una opción</legend>
         <label className="checkbox-row">
           <input type="radio" name="cond" checked={mode === 'changed'} onChange={() => setMode('changed')} />
-          Sí, cambió: completaré el formulario externo
+          Sí, cambió
         </label>
         <label className="checkbox-row">
           <input type="radio" name="cond" checked={mode === 'na'} onChange={() => setMode('na')} />
-          No cambió: no aplica para mí
+          No cambió
         </label>
       </fieldset>
       {mode === 'changed' && (
@@ -244,22 +186,20 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
               rel="noreferrer noopener"
               className="btn btn-secondary"
               onClick={() => {
-                setOpened(true);
-                announce('Abriste el enlace externo. Esto no completa la gestión.');
+                announce('Abriste el formulario.');
               }}
             >
-              Abrir formulario externo ↗
+              Abrir formulario ↗
             </a>
           )}
-          {opened && <Callout>Abrir el enlace no completa la gestión. Cuando termines, confirma aquí.</Callout>}
           <label className="checkbox-row">
             <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
-            Ya completé y envié el formulario externo
+            Ya lo envié
           </label>
         </div>
       )}
       {mode === 'na' && (
-        <Field id="na-basis" label="Motivo (lo verá el equipo)">
+        <Field id="na-basis" label="Motivo">
           <input id="na-basis" className="input" value={basis} onChange={(e) => setBasis(e.target.value)} />
         </Field>
       )}
@@ -280,7 +220,7 @@ function ConditionalForm({ assignmentId, externalUrl, onSubmitted }: { assignmen
                 announce('Marcado como «No aplica».');
                 return;
               }
-              if (!done) return setError('Marca la casilla cuando hayas completado el formulario externo.');
+              if (!done) return setError('Marca «Ya lo envié» cuando termines el formulario.');
               const r = await api.submit({ assignmentId, idempotencyKey: key.current, actor: ME, values: { confirmation: { value: 'done' } }, evidence: [] });
               if (!r.ok) return setError(r.error);
               onSubmitted(r.value.revision, r.value.replayed);

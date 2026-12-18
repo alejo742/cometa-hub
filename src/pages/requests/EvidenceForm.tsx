@@ -9,7 +9,7 @@ import { duplicateChecksums, latestRevision } from '../../data/selectors';
 import { ACCEPTED_TYPES, checkLocalFile, EXAMPLE_VALUES_NOT_FROM_FILE, extractSample, SAMPLE_FILES } from '../../domain/extraction';
 import { isCurrencyCode, parseMajorToMinor, SUPPORTED_CURRENCIES } from '../../domain/money';
 import type { BenefitDefinition, EvidenceRef, FieldValue, RequestAssignment, RequestDefinition, SubmissionRevision } from '../../domain/types';
-import { Button, Callout, Field, SimBadge } from '../../ui/components';
+import { Button, Callout, Field, Pill } from '../../ui/components';
 import { api } from '../../data/api';
 import { now as clockNow } from '../../data/clock';
 
@@ -134,7 +134,7 @@ interface Props {
   onSubmitted: (rev: SubmissionRevision, replayed: boolean) => void;
 }
 
-export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
+export function EvidenceForm({ assignment, benefit, onSubmitted }: Props) {
   const { announce, prefs, variant } = useApp();
   const s = useAppState();
   const sub = s.submissions.find((x) => x.assignmentId === assignment.id);
@@ -161,8 +161,6 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     if (error) errorRef.current?.focus();
   }, [error]);
 
-  const hasProposals = Object.values(values).some((v) => v.provenance);
-  const fromSimulation = evidence.some((e) => e.extraction === 'needs_confirmation');
 
   function setField(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: { ...prev[key], value } }));
@@ -192,7 +190,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
       selectedFiles.set(id, file); // memory only; uploaded on save/submit in connected mode
       const dup = duplicateChecksums(repo.getState(), checksum);
       if (dup.length) ev.duplicateOf = dup[0].reference;
-      announce('Archivo seleccionado. Este prototipo no lee su contenido: completa los datos a mano.');
+      announce('Archivo seleccionado. Completa los datos.');
     } else {
       setFileErrors((e) => ({ ...e, [reqId]: check.message }));
       announce(`${FAILURE_TEXT[check.status]}. ${check.message}`);
@@ -218,11 +216,11 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     const dup = duplicateChecksums(repo.getState(), sample.checksum);
     if (dup.length) ev.duplicateOf = dup[0].reference;
     setEvidence((prev) => [...prev.filter((e) => e.requirementId !== reqId), ev]);
-    setFileErrors((e) => ({ ...e, [reqId]: result.status === 'unreadable' ? 'No pudimos leer este archivo (simulación de archivo dañado). Sube otro o ingresa los datos a mano.' : '' }));
+    setFileErrors((e) => ({ ...e, [reqId]: result.status === 'unreadable' ? 'No pudimos leer este archivo. Sube otro o completa los datos.' : '' }));
     if (result.status === 'needs_confirmation') {
       setValues((prev) => ({ ...prev, ...result.values }));
-      announce('Simulación: propusimos datos del archivo de ejemplo. Revísalos antes de enviar.');
-    } else announce('No pudimos leer el archivo de ejemplo dañado. Puedes ingresar los datos a mano.');
+      announce('Completamos los datos. Revísalos antes de enviar.');
+    } else announce('No pudimos leer el archivo. Completa los datos.');
     setReviewed(false);
   }
 
@@ -235,8 +233,8 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
 
   function validateFields(): boolean {
     const errs: Record<string, string> = {};
-    for (const f of benefit?.fields ?? []) if (f.required && !values[f.key]?.value?.trim()) errs[f.key] = 'Este dato es obligatorio. Si no aparece en el comprobante, escríbelo tú.';
-    if (benefit?.fields.some((f) => f.type === 'money') && !values.currency?.value) errs.currency = 'Elige la moneda: no la suponemos.';
+    for (const f of benefit?.fields ?? []) if (f.required && !values[f.key]?.value?.trim()) errs[f.key] = 'Obligatorio.';
+    if (benefit?.fields.some((f) => f.type === 'money') && !values.currency?.value) errs.currency = 'Elige la moneda.';
     const cur = values.currency?.value ?? '';
     if (values.total?.value && isCurrencyCode(cur)) {
       const p = parseMajorToMinor(values.total.value, cur);
@@ -261,11 +259,11 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
     if (busy) return; // double-activation guard; the repository is also idempotent
     setError(null);
     if (!validateFields()) {
-      setError('Revisa los datos marcados antes de enviar.');
+      setError('Revisa los datos marcados.');
       return;
     }
     if (!reviewed) {
-      setError('Confirma que revisaste los datos antes de enviar.');
+      setError('Marca «Los datos están correctos».');
       return;
     }
     setBusy('submit');
@@ -308,9 +306,6 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
               {FIELD_LABELS[k as keyof typeof FIELD_LABELS] ?? k}: {n}
             </p>
           ))}
-          <p className="small" style={{ marginTop: 'var(--s-2)' }}>
-            Tu envío anterior se conserva en el historial. Corrige lo necesario y vuelve a enviar.
-          </p>
         </Callout>
       )}
 
@@ -326,11 +321,11 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
         return (
           <section key={req.id} className="stack" aria-labelledby={`req-${req.id}`}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <h3 id={`req-${req.id}`}>
-                {req.label} {req.required ? <span className="small muted">(obligatorio)</span> : <span className="small muted">(opcional)</span>}
-              </h3>
+              <h2 id={`req-${req.id}`} className="field-title">
+                {req.label} {!req.required && <span className="small muted">(opcional)</span>}
+              </h2>
             </div>
-            <div className="grid-2">
+            <div className={ev ? 'grid-2' : 'stack'}>
               <div className="stack">
                 <label
                   className="dropzone"
@@ -344,7 +339,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                   onDrop={onDrop}
                 >
                   <span style={{ fontWeight: 700 }}>Arrastra un archivo o elige uno</span>
-                  <span className="small muted">PDF, JPEG o PNG · hasta 10 MB · {getMode() === 'remote' ? 'se sube a un espacio privado solo al guardar o enviar' : 'se queda en tu navegador, no se sube'}</span>
+                  <span className="small muted">PDF, JPEG o PNG</span>
                   <input
                     type="file"
                     accept={Object.entries(ACCEPTED_TYPES)
@@ -362,7 +357,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                   />
                 </label>
                 <div className="field">
-                  <label htmlFor={`sample-${req.id}`}>O usa un archivo de ejemplo sintético</label>
+                  <label htmlFor={`sample-${req.id}`}>O usa un ejemplo</label>
                   <div className="row">
                     <select id={`sample-${req.id}`} className="select" style={{ flex: 1, minWidth: 200 }} defaultValue="">
                       <option value="" disabled>
@@ -391,7 +386,6 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                   <div id={errId}>
                     <Callout tone="error" title={ev ? FAILURE_TEXT[ev.extraction] ?? 'Problema con el archivo' : 'Problema con el archivo'}>
                       <p>{fileErrors[req.id]}</p>
-                      <p className="small">Puedes seguir: ingresa los datos a mano y sube un archivo válido cuando lo tengas.</p>
                     </Callout>
                   </div>
                 )}
@@ -409,8 +403,7 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                       </Button>
                     </div>
                     {ev.origin === 'local-selection' && ev.extraction === 'manual_entry' && (
-                      <Callout tone="sim" title="Simulación: no leímos tu archivo">
-                        <p className="small">Este prototipo no extrae datos de archivos reales. Completa los campos a mano.</p>
+                      <div>
                         <Button
                           size="small"
                           onClick={() => {
@@ -418,40 +411,28 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                             setReviewed(false);
                           }}
                         >
-                          Rellenar con datos de ejemplo (no vienen de tu archivo)
+                          Rellenar con un ejemplo
                         </Button>
-                      </Callout>
+                      </div>
                     )}
-                    {ev.duplicateOf && (
-                      <Callout tone="warn" title="Posible duplicado">
-                        <p className="small">Este archivo parece igual a uno enviado antes ({ev.duplicateOf}). Puedes enviarlo; una persona lo revisará. No es una acusación.</p>
-                      </Callout>
-                    )}
+                    {ev.duplicateOf && <Pill tone="warn">Posible duplicado de {ev.duplicateOf}</Pill>}
                   </>
-                ) : (
-                  <div className="preview">
-                    <p className="muted" style={{ padding: 'var(--s-4)' }}>
-                      Aquí verás tu archivo.
-                    </p>
-                  </div>
-                )}
+                ) : null}
               </div>
             </div>
           </section>
         );
       })}
 
-      <section className="card stack" aria-labelledby="fields-title">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h3 id="fields-title">Revisa estos datos antes de enviar</h3>
-          {fromSimulation && <SimBadge>Datos propuestos por simulación</SimBadge>}
-        </div>
-        {hasProposals && <p className="small muted">Cada dato indica de dónde salió. Si lo cambias, guardamos también lo que se propuso.</p>}
+      <section className="stack" aria-labelledby="fields-title">
+        <h2 id="fields-title" className="field-title">
+          Datos
+        </h2>
         <div className="field-grid">
           {FIELD_KEYS.map((k) => {
             const v = values[k];
             const id = `f-${k}`;
-            const describedBy = [v?.provenance ? `${id}-prov` : '', fieldErrors[k] ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
+            const describedBy = fieldErrors[k] ? `${id}-error` : undefined;
             return (
               <Field key={k} id={id} label={FIELD_LABELS[k]} error={fieldErrors[k]}>
                 {k === 'currency' ? (
@@ -476,34 +457,26 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
                     placeholder={k === 'total' ? '0.00' : undefined}
                   />
                 )}
-                {v?.provenance && (
-                  <span className="provenance" id={`${id}-prov`}>
-                    {v.provenance}
-                    {v.confidence ? ` · confianza ${v.confidence}` : ''}
-                  </span>
-                )}
-                {v?.proposed !== undefined && v.proposed !== v.value && <span className="changed-note">Cambiaste el valor propuesto («{v.proposed || 'vacío'}»).</span>}
               </Field>
             );
           })}
         </div>
         <label className="checkbox-row">
           <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
-          Revisé el archivo y los datos; están correctos.
+          Los datos están correctos
         </label>
       </section>
 
       {error && (
         <div ref={errorRef} tabIndex={-1}>
-          <Callout tone="error" title="Antes de enviar">
+          <Callout tone="error">
             <p>{error}</p>
           </Callout>
         </div>
       )}
 
       {uncertain ? (
-        <Callout tone="warn" title="No sabemos si tu envío llegó">
-          <p>Simulamos un corte de conexión. Revisa el estado o reintenta: usamos la misma clave, así que no se duplicará.</p>
+        <Callout tone="warn" title="No sabemos si llegó">
           <div className="row" style={{ marginTop: 'var(--s-2)' }}>
             <Button kind="primary" onClick={checkStatus} loading={busy === 'check'}>
               Revisar estado
@@ -537,7 +510,6 @@ export function EvidenceForm({ assignment, def, benefit, onSubmitted }: Props) {
           {savedAt && <span className="small muted">Borrador guardado</span>}
         </div>
       )}
-      {def.completionRule === 'staff_verified' && <p className="small muted">Después de enviar, una persona del equipo lo revisará. Aprobar tu comprobante no significa que se registró un pago.</p>}
     </div>
   );
 }

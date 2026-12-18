@@ -7,18 +7,24 @@ import { AxeBuilder } from '@axe-core/playwright';
 const BASE = process.env.QA_BASE ?? 'http://127.0.0.1:4173';
 const ROUTES = [
   ['member', '/'],
-  ['member', '/gestiones'],
   ['member', '/gestiones/a-val-libros'],
-  ['member', '/trayectoria'],
+  ['member', '/trayectoria/sobre-ti'],
+  ['member', '/trayectoria/cv'],
+  ['member', '/trayectoria/reporte'],
+  ['member', '/comunidad/solicitudes'],
   ['member', '/comunidad'],
   ['member', '/comunidad/reunion'],
   ['member', '/recursos'],
   ['member', '/motion'],
   ['member', '/ajustes'],
   ['staff', '/staff'],
-  ['staff', '/staff/solicitudes'],
-  ['staff', '/staff/beneficios'],
-  ['staff', '/staff/recursos'],
+  ['staff', '/staff/revision/a-ren-libros'],
+  ['staff', '/staff/esperando'],
+  ['staff', '/staff/solicitudes/req-libros'],
+  ['staff', '/staff/solicitudes/nueva'],
+  ['staff', '/staff/beneficios/asignaciones'],
+  ['staff', '/staff/beneficios/nueva'],
+  ['staff', '/staff/recursos/r-libros'],
 ];
 
 const results = [];
@@ -43,11 +49,13 @@ async function openDemo(page) {
   if (await page.getByRole('heading', { name: 'Entra a tu espacio' }).isVisible()) {
     await page.getByRole('button', { name: /Explorar la demo/ }).click();
   }
-  await page.waitForSelector('nav[aria-label="Principal"]');
+  await page.waitForSelector('main');
 }
 
 async function setRole(page, role) {
-  await page.locator('.role-switch label', { hasText: role === 'staff' ? 'Staff' : 'Miembro' }).click();
+  const menu = page.locator('.menu-button');
+  if (await menu.isVisible()) await menu.click();
+  await page.locator('.view-switch label', { hasText: role === 'staff' ? 'Staff' : 'Miembro' }).click();
   await page.waitForTimeout(300);
 }
 
@@ -101,10 +109,7 @@ async function keyboardJourney() {
 
   await page.evaluate(() => document.body.focus());
   await step('skip link is reachable first', /Saltar/);
-  await step('reach «Mis gestiones» in the nav', /^a\|.*Mis gestiones/);
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(900);
-  await step('reach the books receipt request', /^a\|.*[Ll]ibros/);
+  await step('reach the books receipt request in the sidebar', /^a\|.*Comprobantes de libros/);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(900);
   await step('reach the synthetic sample selector', /^select\|sample-/);
@@ -122,7 +127,7 @@ async function keyboardJourney() {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(900);
   }
-  if (await step('reach the review confirmation', /^input\|.*Revisé el archivo/)) await page.keyboard.press('Space');
+  if (await step('reach the review confirmation', /^input\|.*Los datos están correctos/)) await page.keyboard.press('Space');
   if (await step('reach «Enviar»', /^button\|.*Enviar/)) await page.keyboard.press('Enter');
   const ok = await page.getByText(/CMT-2026-\d{4}/).first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
   check(L('submitted with a reference using only the keyboard'), ok);
