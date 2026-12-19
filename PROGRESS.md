@@ -48,7 +48,11 @@ _Prototype + connected pilot. Last updated 2026-12-18._
     - each becario's assigned therapist with a Google booking link.
   - Finished half-built pieces: meeting replies (accept/decline), education editing, staff request editing (deadline, add people).
   - Opportunities: staff post help-wanted items with tags and a shareable link; members sign up in the platform. Home shows «Te necesitamos» + «Oportunidades».
-  - Checks: 41/41 unit, 159/159 journeys, 68/68 a11y, no layout overflow.
+  - Wellbeing:
+    - staff can add, edit or deactivate therapists, with https booking links;
+    - DB migration with a separate `wellbeing` role and RLS (57/57 pgTAP);
+    - git-ignored `env/seed.local.json` for real local data.
+  - Checks: 42/42 unit, 163/163 journeys, 70/70 a11y, 57/57 pgTAP, no layout overflow.
 
 ## Now
 - Alejandro: share the hosted Cometa project's URL and publishable key (the root `.env` only has a database password; the Supabase CLI login only sees «La Comunidad»). Then:

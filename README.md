@@ -78,6 +78,10 @@ node qa/remote.mjs  # connected journey against the LOCAL stack only (see the he
 
 QA screenshots are written to `qa-screenshots/`, which git ignores.
 
+## Local real data
+
+This repository is public. To try real data locally, such as a therapist's booking link, copy `env/seed.local.example.json` to `env/seed.local.json`, which git ignores. Demo mode loads it. In production, staff enter that data in the app.
+
 ## Map
 
 | Path | What |
@@ -112,7 +116,7 @@ Navigation is a left sidebar with collapsible groups (a drawer on phones). Each 
   - `/staff/mentorias/:callId` (assign mentees, 1–2 per mentor), `/staff/mentorias/nueva`;
   - `/staff/beneficios/{asignaciones,categorias,asignar,pago,nueva}`;
   - `/staff/recursos/:id`;
-  - `/staff/bienestar`: therapist assignment.
+  - `/staff/bienestar`: therapist assignment; `/staff/bienestar/terapeutas`: add, edit or deactivate therapists.
 - **Both:** `/motion` (motion lab) · `/ajustes`
 
 In demo mode the **Miembro / Staff** switch is a view control only. In connected mode it appears only for accounts with the staff role, and the database enforces access whatever the UI shows.

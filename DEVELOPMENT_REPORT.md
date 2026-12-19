@@ -207,8 +207,21 @@ Everything else stays on synthetic data until staff confirm the operating model 
 - **Members.** Members sign up in the platform. A full or closed opportunity refuses new sign-ups, and signing up twice keeps a single entry. Members can cancel while it's open.
 - **Shared links and sign-in.** A shared link survives sign-in: the magic link now returns to the page that was opened. In Supabase Auth the redirect allow-list needs `<origin>/**`.
 
+### Wellbeing: a growing therapist list
+
+- **Staff screens.** Bienestar is a staff group with two screens.
+  - «Asignaciones»: who sees whom.
+  - «Terapeutas»: add a therapist (name + https link to their own booking page), edit, deactivate, or delete when nobody is assigned. Only active therapists can be assigned.
+- **Database.** Migration `20261218120000_wellbeing.sql` adds `therapists` and `therapist_assignments`, with a separate `wellbeing` role.
+  - Wellbeing staff manage the data.
+  - General staff without that role see nothing.
+  - A member reads only their own assignment and therapist.
+  - pgTAP: 10 new tests (57/57 in total, run on the local stack).
+  - Connected mode reads and writes these tables.
+- **Real data without committing it.** The repository is public, so real names and links go in `env/seed.local.json`, which git ignores. Demo mode reads it for local testing; see `env/seed.local.example.json`. In production, wellbeing staff enter them in the app.
+
 ### Still open
 
-- **Connected mode.** These flows, including opportunities, run in demo mode. On-demand starts and request editing return «Aún no disponible en modo conectado». Mentoring, meetings and therapist assignment remain synthetic in connected mode, and the server schema doesn't have them yet.
+- **Connected mode.** These flows run in demo mode. Opportunities, mentoring, meetings, on-demand starts and request editing aren't in the server schema yet; therapists are. On-demand starts and request editing return «Aún no disponible en modo conectado». Mentoring, meetings and therapist assignment remain synthetic in connected mode, and the server schema doesn't have them yet.
 - **Prod Supabase.** It is not connected. The root `.env` only holds a database password (not used), and the CLI login sees only the «La Comunidad» project.
 - **Booking links.** Therapist booking links point to example.org placeholders. Real links are personal, so they belong in the database, not in this public repository.
