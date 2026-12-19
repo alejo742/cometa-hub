@@ -58,6 +58,10 @@ const SCREENS = {
   wellbeing: async (p) => go(p, '/bienestar'),
   opportunities: async (p) => go(p, '/oportunidades'),
   opportunity: async (p) => go(p, '/oportunidades/op-feria'),
+  'staff-therapists': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/bienestar/terapeutas');
+  },
   'staff-opportunity': async (p) => {
     await role(p, 'Staff');
     await go(p, '/staff/oportunidades/op-feria');

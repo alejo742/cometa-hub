@@ -30,6 +30,7 @@ const ROUTES = [
   ['staff', '/staff/beneficios/asignaciones'],
   ['staff', '/staff/mentorias/mc-2027-1'],
   ['staff', '/staff/bienestar'],
+  ['staff', '/staff/bienestar/terapeutas'],
   ['staff', '/staff/oportunidades/op-feria'],
   ['staff', '/staff/oportunidades/nueva'],
   ['staff', '/staff/beneficios/nueva'],

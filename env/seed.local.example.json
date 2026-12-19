@@ -1,0 +1,4 @@
+{
+  "therapists": [{ "id": "th-local-1", "name": "Nombre de la terapeuta", "bookingUrl": "https://calendar.app.google/…", "active": true }],
+  "therapistAssignments": [{ "personId": "p-valeria", "therapistId": "th-local-1" }]
+}

@@ -70,6 +70,7 @@ const router = createBrowserRouter([
       { path: '/staff/oportunidades/:opportunityId', ...page(() => import('./pages/Opportunities'), 'StaffOpportunity') },
       { path: '/bienestar', ...page(() => import('./pages/Wellbeing'), 'Wellbeing') },
       { path: '/staff/bienestar', ...page(() => import('./pages/Wellbeing'), 'StaffWellbeing') },
+      { path: '/staff/bienestar/terapeutas', ...page(() => import('./pages/Wellbeing'), 'StaffTherapists') },
       { path: '/ajustes', ...page(() => import('./pages/Settings'), 'Settings') },
       { path: '*', element: <NotFound /> },
     ],

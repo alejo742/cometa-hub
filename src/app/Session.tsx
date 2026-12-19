@@ -5,6 +5,7 @@ import { DEMO_ME, DEMO_REVIEWER, setIdentity } from '../data/fixtures';
 import { getMode, setMode } from '../data/mode';
 import { refresh } from '../data/api';
 import { whoAmI } from '../data/remote';
+import { withLocalSeed } from '../data/localSeed';
 import { initialState } from '../data/repository';
 import { repo, useApp } from './AppContext';
 import { Button, Callout, Field } from '../ui/components';
@@ -55,7 +56,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         loadedFor.current = null;
         if (getMode() === 'remote') {
           switchToDemoIdentity();
-          repo.replace(initialState());
+          repo.replace(withLocalSeed(initialState()));
         }
         setState({ kind: 'signed-out' });
         return;
@@ -72,7 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setMode('remote');
         // In connected mode the signed-in person is both the member and (if staff) the reviewer.
         setIdentity(me.personId, me.personId);
-        repo.replace(initialState()); // synthetic community/meeting fixtures; server data is merged over them
+        repo.replace(withLocalSeed(initialState())); // synthetic community/meeting fixtures; server data is merged over them
         await refresh();
         loadedFor.current = session.user.id;
         // Team accounts without a membership have no member space; they work in the staff view only.
@@ -100,7 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const enterDemo = useCallback(() => {
     localStorage.setItem(DEMO_CHOICE_KEY, 'demo');
     switchToDemoIdentity();
-    if (getMode() === 'demo') repo.replace(initialState());
+    if (getMode() === 'demo') repo.replace(withLocalSeed(initialState()));
     setState({ kind: 'demo' });
   }, []);
 
@@ -115,7 +116,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     loadedFor.current = null;
     await supabase?.auth.signOut();
     switchToDemoIdentity();
-    repo.replace(initialState());
+    repo.replace(withLocalSeed(initialState()));
     setRole('member');
     setState({ kind: 'signed-out' });
   }, [setRole]);

@@ -190,6 +190,16 @@ export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[]; extr
         ],
       },
       {
+        id: 'bienestar',
+        label: 'Bienestar',
+        icon: HeartHandshake,
+        match: ['/staff/bienestar'],
+        items: [
+          { to: '/staff/bienestar', label: 'Asignaciones', icon: Users },
+          { to: '/staff/bienestar/terapeutas', label: 'Terapeutas', icon: UserRound },
+        ],
+      },
+      {
         id: 'beneficios',
         label: 'Beneficios',
         icon: Wallet,
@@ -213,7 +223,7 @@ export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[]; extr
         ],
       },
     ],
-    extras: [{ to: '/staff/bienestar', label: 'Bienestar', icon: HeartHandshake }],
+    extras: [],
   };
 }
 

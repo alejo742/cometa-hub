@@ -10,3 +10,6 @@ supabase/.temp
 !env/.env.example
 dist-local
 .claude/
+
+# Local-only real data for demos (public repo: never commit)
+env/seed.local.json

@@ -758,8 +758,8 @@ export const opportunitySignups: OpportunitySignup[] = [
 ];
 
 export const therapists: Therapist[] = [
-  { id: 'th-1', name: 'Terapeuta A (ficticia)', bookingUrl: 'https://example.org/agenda/terapeuta-a' },
-  { id: 'th-2', name: 'Terapeuta B (ficticio)', bookingUrl: 'https://example.org/agenda/terapeuta-b' },
+  { id: 'th-1', name: 'Terapeuta A (ficticia)', bookingUrl: 'https://example.org/agenda/terapeuta-a', active: true },
+  { id: 'th-2', name: 'Terapeuta B (ficticio)', bookingUrl: 'https://example.org/agenda/terapeuta-b', active: true },
 ];
 
 export const therapistAssignments: TherapistAssignment[] = [

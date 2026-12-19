@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { withLocalSeed } from '../data/localSeed';
 import { initialState, Repository, type AppState } from '../data/repository';
 import { getMode } from '../data/mode';
 import { DEFAULT_MOTION, effectiveVariant, type ExperimentId, type MotionPreferences } from '../motion/experiments';
@@ -52,7 +53,7 @@ interface Prefs {
 }
 
 const storedPrefs = loadJSON<Prefs>(PREFS_KEY, { persistSynthetic: false, simulateNetworkFailure: false });
-export const repo = new Repository((storedPrefs.persistSynthetic && loadStoredState()) || initialState());
+export const repo = new Repository((storedPrefs.persistSynthetic && loadStoredState()) || withLocalSeed(initialState()));
 
 export function useAppState(): AppState {
   return useSyncExternalStore(repo.subscribe, repo.getState);
@@ -140,7 +141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STATE_KEY);
     localStorage.removeItem(MOTION_KEY);
     localStorage.removeItem(PREFS_KEY);
-    if (getMode() === 'demo') repo.replace(initialState());
+    if (getMode() === 'demo') repo.replace(withLocalSeed(initialState()));
     setMotionState(DEFAULT_MOTION);
     setPrefsState({ persistSynthetic: false, simulateNetworkFailure: false });
     announce('Demo reiniciada con los datos sintéticos originales.');

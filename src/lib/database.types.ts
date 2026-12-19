@@ -5,6 +5,32 @@ export type Database = {
   
   "public": {
           Tables: {
+            "therapists": {
+                  Row: {
+                    "active": boolean,"booking_url": string,"created_at": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"booking_url": string,"created_at"?: string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "active"?: boolean,"booking_url"?: string,"created_at"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: []
+                },
+            "therapist_assignments": {
+                  Row: {
+                    "assigned_at": string,"person_id": string,"therapist_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assigned_at"?: string,"person_id": string,"therapist_id": string
+                  }
+                  Update: {
+                    "assigned_at"?: string,"person_id"?: string,"therapist_id"?: string
+                  }
+                  Relationships: []
+                },
             "app_config": {
                   Row: {
                     "key": string,"value": NonNullable<Json>
@@ -457,6 +483,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "is_staff":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_wellbeing":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "mark_not_applicable":

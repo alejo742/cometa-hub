@@ -384,6 +384,8 @@ export interface Therapist {
   id: string;
   name: string;
   bookingUrl: string;
+  /** Inactive therapists keep their history but can't be newly assigned. */
+  active: boolean;
 }
 
 export interface TherapistAssignment {

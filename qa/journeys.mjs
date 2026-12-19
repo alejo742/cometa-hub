@@ -313,7 +313,7 @@ async function run(name, viewport, reducedMotion) {
     // Wellbeing: assigned therapist's booking page
     await nav(page, '/bienestar');
     const book = page.getByRole('link', { name: 'Agendar una sesión' });
-    check(P('wellbeing opens assigned therapist booking page'), (await visible(page, 'Terapeuta A')) && (await book.getAttribute('href'))?.startsWith('https://') === true);
+    check(P('wellbeing opens assigned therapist booking page'), (await book.getAttribute('href'))?.startsWith('https://') === true);
     // Grades: own fields, no receipt samples
     await nav(page, '/gestiones/a-val-notas2');
     check(P('grades request asks for term and GPA'), (await page.locator('#f-term').isVisible()) && (await page.locator('#f-gpa').isVisible()) && (await page.locator('select[id^=sample-]').count()) === 0);
@@ -330,9 +330,17 @@ async function run(name, viewport, reducedMotion) {
     check(P('education entry added'), await visible(page, 'Instituto de verano (ficticio)'));
     // Staff: wellbeing assignment and request edit
     await setRole(page, 'Staff');
+    await nav(page, '/staff/bienestar/terapeutas');
+    await page.locator('#th-url-new').fill('http://no-seguro.example');
+    await page.locator('#th-name-new').fill('Terapeuta QA (ficticia)');
+    await page.getByRole('button', { name: 'Agregar terapeuta' }).click();
+    check(P('therapist link must be https'), await visible(page, 'debe empezar con https'));
+    await page.locator('#th-url-new').fill('https://example.org/agenda/qa');
+    await page.getByRole('button', { name: 'Agregar terapeuta' }).click();
+    check(P('staff adds a therapist'), await waitVisible(page.locator('main .rows li', { hasText: 'Terapeuta QA (ficticia)' })));
     await nav(page, '/staff/bienestar');
-    await page.getByLabel('Ana').selectOption({ label: 'Terapeuta A (ficticia)' });
-    check(P('staff assigns a therapist'), (await page.getByLabel('Ana').inputValue()) === 'th-1');
+    await page.getByLabel('Ana').selectOption({ label: 'Terapeuta QA (ficticia)' });
+    check(P('staff assigns the new therapist'), (await page.getByLabel('Ana').locator('option:checked').innerText()) === 'Terapeuta QA (ficticia)');
     await nav(page, '/staff/solicitudes/req-notas-2');
     await page.getByLabel('Camila').check();
     await page.getByRole('button', { name: 'Guardar cambios' }).click();

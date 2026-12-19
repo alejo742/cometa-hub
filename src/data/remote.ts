@@ -42,6 +42,8 @@ export type ServerSlices = Pick<
   | 'requestDefinitions'
   | 'assignments'
   | 'submissions'
+  | 'therapists'
+  | 'therapistAssignments'
 >;
 
 const ms = (iso: string) => Date.parse(iso);
@@ -91,6 +93,8 @@ export async function fetchServerSlices(): Promise<ServerSlices> {
     all('submission_revisions'),
     all('review_decisions'),
   ]);
+  // Wellbeing scope (RLS): members get only their own therapist; people without the role get nothing.
+  const [therapistRows, therapistAssignmentRows] = await Promise.all([all('therapists'), all('therapist_assignments')]);
 
   const graduationYears: Record<string, number> = {};
   for (const p of people) if (p.graduation_year) graduationYears[p.id] = p.graduation_year;
@@ -135,7 +139,11 @@ export async function fetchServerSlices(): Promise<ServerSlices> {
 
   const draftsByResource = new Map(drafts.map((d) => [d.resource_id, d]));
 
+  const therapists = therapistRows.map((t) => ({ id: t.id, name: t.name, bookingUrl: t.booking_url, active: t.active }));
+  const therapistAssignments = therapistAssignmentRows.map((a) => ({ personId: a.person_id, therapistId: a.therapist_id, assignedAt: ms(a.assigned_at) }));
   return {
+    therapists,
+    therapistAssignments,
     people: people.map(
       (p): Person => ({
         id: p.id,

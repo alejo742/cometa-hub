@@ -1388,6 +1388,18 @@ table.compact td.num {
 .opp-card .pill {
   justify-self: start;
 }
+.ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ext-link svg {
+  flex: none;
+}
+.add-section {
+  margin-top: var(--s-5);
+}
 .share-link {
   overflow-wrap: anywhere;
   color: var(--c-muted);

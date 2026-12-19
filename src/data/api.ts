@@ -195,6 +195,38 @@ const methods = {
     return repo.updateRequest(requestId, patch, assignees);
   },
 
+  // ---------------- wellbeing (restricted: the database only allows the 'wellbeing' role)
+  async addTherapist(name: string, bookingUrl: string) {
+    return persist(
+      () => repo.addTherapist(name, bookingUrl),
+      (t) => requireSupabase().from('therapists').insert({ id: t.id, name: t.name, booking_url: t.bookingUrl, active: t.active }),
+    );
+  },
+
+  async updateTherapist(id: string, patch: { name?: string; bookingUrl?: string; active?: boolean }) {
+    return persist(
+      () => repo.updateTherapist(id, patch),
+      (t) => requireSupabase().from('therapists').update({ name: t.name, booking_url: t.bookingUrl, active: t.active }).eq('id', id),
+    );
+  },
+
+  async removeTherapist(id: string) {
+    return persist(
+      () => repo.removeTherapist(id),
+      () => requireSupabase().from('therapists').delete().eq('id', id),
+    );
+  },
+
+  async assignTherapist(personId: string, therapistId: string | null) {
+    return persist(
+      () => repo.assignTherapist(personId, therapistId),
+      () =>
+        therapistId
+          ? requireSupabase().from('therapist_assignments').upsert({ person_id: personId, therapist_id: therapistId, assigned_at: new Date().toISOString() })
+          : requireSupabase().from('therapist_assignments').delete().eq('person_id', personId),
+    );
+  },
+
   async attachResource(requestId: string, resourceId: string) {
     return persist(
       () => repo.attachResource(requestId, resourceId),

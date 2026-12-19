@@ -642,9 +642,42 @@ export class Repository {
     });
   }
 
+  /** Wellbeing staff add a therapist with their own booking page (https). */
+  addTherapist(name: string, bookingUrl: string): Result<Therapist> {
+    const v = validateTherapist(name, bookingUrl);
+    if (!v.ok) return v;
+    const t: Therapist = { id: newId('th'), name: name.trim(), bookingUrl: bookingUrl.trim(), active: true };
+    this.commit((s) => s.therapists.push(t));
+    return ok(t);
+  }
+
+  updateTherapist(id: string, patch: { name?: string; bookingUrl?: string; active?: boolean }): Result<Therapist> {
+    const cur = this.state.therapists.find((t) => t.id === id);
+    if (!cur) return fail('No encontramos a esa persona del equipo.');
+    const next = { ...cur, ...patch, name: (patch.name ?? cur.name).trim(), bookingUrl: (patch.bookingUrl ?? cur.bookingUrl).trim() };
+    const v = validateTherapist(next.name, next.bookingUrl);
+    if (!v.ok) return v;
+    this.commit((s) => {
+      const i = s.therapists.findIndex((t) => t.id === id);
+      s.therapists[i] = next;
+    });
+    return ok(next);
+  }
+
+  /** Delete only when nobody is assigned; otherwise deactivate to keep history. */
+  removeTherapist(id: string): Result<true> {
+    if (this.state.therapistAssignments.some((a) => a.therapistId === id)) return fail('Tiene personas asignadas. Reasígnalas o desactívala.');
+    this.commit((s) => {
+      s.therapists = s.therapists.filter((t) => t.id !== id);
+    });
+    return ok(true);
+  }
+
   /** Wellbeing staff set (or clear) a becario's therapist. */
   assignTherapist(personId: PersonId, therapistId: string | null): Result<true> {
-    if (therapistId && !this.state.therapists.some((t) => t.id === therapistId)) return fail('No encontramos a esa persona del equipo.');
+    const th = therapistId ? this.state.therapists.find((t) => t.id === therapistId) : undefined;
+    if (therapistId && !th) return fail('No encontramos a esa persona del equipo.');
+    if (th && !th.active) return fail('Esta persona del equipo está inactiva.');
     this.commit((s) => {
       s.therapistAssignments = s.therapistAssignments.filter((a) => a.personId !== personId);
       if (therapistId) s.therapistAssignments.push({ personId, therapistId, assignedAt: this.clock() });
@@ -708,6 +741,18 @@ export class Repository {
 }
 
 // ---------------------------------------------------------------- validation
+
+export function validateTherapist(name: string, bookingUrl: string): Result<true> {
+  if (!name.trim()) return fail('Escribe el nombre.');
+  let url: URL;
+  try {
+    url = new URL(bookingUrl.trim());
+  } catch {
+    return fail('Pega el enlace completo de su página de citas.');
+  }
+  if (url.protocol !== 'https:') return fail('El enlace debe empezar con https://');
+  return ok(true);
+}
 
 export function validateSubmission(
   s: AppState,

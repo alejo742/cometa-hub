@@ -221,4 +221,18 @@ describe('repository submissions', () => {
     expect(repo.createOpportunity({ title: 'x', description: '', tags: [], createdBy: 'p-carmen' }).ok).toBe(false); // needs a tag
     expect(repo.createOpportunity({ title: 'x', description: '', tags: ['Eventos'], capacity: 0, createdBy: 'p-carmen' }).ok).toBe(false);
   });
+
+  it('manages the therapist list: https links, deactivation, delete only when unassigned', () => {
+    const repo = make();
+    expect(repo.addTherapist('Nueva (ficticia)', 'http://inseguro.example').ok).toBe(false);
+    expect(repo.addTherapist('', 'https://example.org/x').ok).toBe(false);
+    const t = repo.addTherapist('Nueva (ficticia)', 'https://example.org/nueva');
+    if (!t.ok) throw new Error(t.error);
+    expect(repo.assignTherapist('p-ana', t.value.id).ok).toBe(true);
+    expect(repo.removeTherapist(t.value.id).ok).toBe(false); // has someone assigned
+    expect(repo.updateTherapist(t.value.id, { active: false }).ok).toBe(true);
+    expect(repo.assignTherapist('p-renato', t.value.id).ok).toBe(false); // inactive
+    expect(repo.assignTherapist('p-ana', null).ok).toBe(true);
+    expect(repo.removeTherapist(t.value.id).ok).toBe(true);
+  });
 });
