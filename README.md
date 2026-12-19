@@ -96,7 +96,8 @@ QA screenshots are written to `qa-screenshots/`, which git ignores.
 Navigation is a left sidebar with collapsible groups (a drawer on phones). Each screen does one thing.
 
 - **Member:**
-  - `/`: the next action only;
+  - `/`: «Te necesitamos» (the next thing assigned to you) and «Oportunidades» (help wanted you can join);
+  - `/oportunidades`, `/oportunidades/:id`: browse by tag and sign up (this is the shareable link);
   - `/gestiones/:id`: one request; `/gestiones/nuevo/:requestId` starts an on-demand one, such as a book receipt;
   - `/trayectoria/{sobre-ti,educacion,experiencia,cv,reporte}`;
   - `/comunidad`: my mentors, my mentees and meetings;
@@ -107,6 +108,7 @@ Navigation is a left sidebar with collapsible groups (a drawer on phones). Each 
 - **Staff:**
   - `/staff`: to review; `/staff/revision/:id`; `/staff/esperando`: remind or exonerate;
   - `/staff/solicitudes/:id` (edit the due date and add people), `/staff/solicitudes/nueva`;
+  - `/staff/oportunidades/:id` (sign-ups, copy link, close), `/staff/oportunidades/nueva` (title, tags, date, spots, question);
   - `/staff/mentorias/:callId` (assign mentees, 1–2 per mentor), `/staff/mentorias/nueva`;
   - `/staff/beneficios/{asignaciones,categorias,asignar,pago,nueva}`;
   - `/staff/recursos/:id`;

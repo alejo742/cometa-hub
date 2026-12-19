@@ -31,6 +31,8 @@ import type {
   ResourceVersion,
   Therapist,
   TherapistAssignment,
+  Opportunity,
+  OpportunitySignup,
   ReviewDecision,
   Submission,
   SubmissionRevision,
@@ -39,7 +41,7 @@ import type { Interval } from '../domain/meetings';
 import { now as clockNow } from './clock';
 
 export interface AppState {
-  schema: 2;
+  schema: 3;
   people: Person[];
   memberships: Membership[];
   graduationYears: Record<string, number>;
@@ -61,6 +63,8 @@ export interface AppState {
   meetingRequests: MeetingRequest[];
   availability: AvailabilityProfile[];
   therapists: Therapist[];
+  opportunities: Opportunity[];
+  opportunitySignups: OpportunitySignup[];
   therapistAssignments: TherapistAssignment[];
   referenceCounter: number;
   /** In-app reminder previews. Nothing is ever sent. */
@@ -69,7 +73,7 @@ export interface AppState {
 
 export function initialState(now = clockNow()): AppState {
   return structuredClone({
-    schema: 2 as const,
+    schema: 3 as const,
     people: fx.people,
     memberships: fx.memberships,
     graduationYears: fx.graduationYears,
@@ -91,6 +95,8 @@ export function initialState(now = clockNow()): AppState {
     meetingRequests: fx.meetingRequests,
     availability: fx.buildAvailability(now),
     therapists: fx.therapists,
+    opportunities: fx.opportunities,
+    opportunitySignups: fx.opportunitySignups,
     therapistAssignments: fx.therapistAssignments,
     referenceCounter: 1100,
     reminderPreviews: [],
@@ -594,6 +600,45 @@ export class Repository {
   unassignPair(pairId: string) {
     this.commit((s) => {
       s.mentorPairs = s.mentorPairs.filter((p) => p.id !== pairId);
+    });
+  }
+
+  // ---------------- opportunities (help wanted)
+
+  createOpportunity(input: Omit<Opportunity, 'id' | 'createdAt' | 'state'>): Result<Opportunity> {
+    if (!input.title.trim()) return fail('Ponle un título.');
+    if (input.tags.length === 0) return fail('Elige al menos una etiqueta.');
+    if (input.capacity !== undefined && (!Number.isInteger(input.capacity) || input.capacity < 1)) return fail('Los cupos deben ser un número entero mayor que cero.');
+    const op: Opportunity = { ...input, title: input.title.trim(), id: newId('op'), state: 'open', createdAt: this.clock() };
+    this.commit((s) => s.opportunities.unshift(op));
+    return ok(op);
+  }
+
+  setOpportunityState(id: string, state: Opportunity['state']) {
+    this.commit((s) => {
+      const o = s.opportunities.find((x) => x.id === id);
+      if (o) o.state = state;
+    });
+  }
+
+  /** Sign up once; signing up again returns the existing sign-up. Full or closed opportunities refuse. */
+  signUpForOpportunity(id: string, personId: PersonId, answer: string, today: string): Result<OpportunitySignup> {
+    const o = this.state.opportunities.find((x) => x.id === id);
+    if (!o) return fail('No encontramos esta oportunidad.');
+    const existing = this.state.opportunitySignups.find((x) => x.opportunityId === id && x.personId === personId);
+    if (existing) return ok(existing);
+    if (o.state !== 'open' || (o.closesOn && o.closesOn < today)) return fail('Las inscripciones ya cerraron.');
+    const taken = this.state.opportunitySignups.filter((x) => x.opportunityId === id).length;
+    if (o.capacity !== undefined && taken >= o.capacity) return fail('Ya no quedan cupos.');
+    if (o.question && !answer.trim()) return fail('Responde la pregunta para inscribirte.');
+    const su: OpportunitySignup = { id: newId('os'), opportunityId: id, personId, answer: answer.trim() || undefined, createdAt: this.clock() };
+    this.commit((s) => s.opportunitySignups.push(su));
+    return ok(su);
+  }
+
+  withdrawFromOpportunity(id: string, personId: PersonId) {
+    this.commit((s) => {
+      s.opportunitySignups = s.opportunitySignups.filter((x) => !(x.opportunityId === id && x.personId === personId));
     });
   }
 

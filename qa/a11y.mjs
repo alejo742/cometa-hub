@@ -13,6 +13,8 @@ const ROUTES = [
   ['member', '/trayectoria/reporte'],
   ['member', '/comunidad/convocatoria'],
   ['member', '/bienestar'],
+  ['member', '/oportunidades'],
+  ['member', '/oportunidades/op-feria'],
   ['member', '/trayectoria/educacion'],
   ['member', '/gestiones/a-val-notas2'],
   ['member', '/comunidad'],
@@ -28,6 +30,8 @@ const ROUTES = [
   ['staff', '/staff/beneficios/asignaciones'],
   ['staff', '/staff/mentorias/mc-2027-1'],
   ['staff', '/staff/bienestar'],
+  ['staff', '/staff/oportunidades/op-feria'],
+  ['staff', '/staff/oportunidades/nueva'],
   ['staff', '/staff/beneficios/nueva'],
   ['staff', '/staff/recursos/r-libros'],
 ];

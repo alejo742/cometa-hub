@@ -392,4 +392,33 @@ export interface TherapistAssignment {
   assignedAt: Instant;
 }
 
+/**
+ * Help wanted: staff post an opportunity (volunteering, events, mentoring…) with tags, share its link
+ * anywhere, and members sign up through the platform.
+ */
+export interface Opportunity {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  /** Day it happens, if it's an event. */
+  happensOn?: string;
+  /** Last day to sign up. */
+  closesOn?: string;
+  capacity?: number;
+  /** One optional question for people who sign up. */
+  question?: string;
+  state: 'open' | 'closed';
+  createdAt: Instant;
+  createdBy: PersonId;
+}
+
+export interface OpportunitySignup {
+  id: string;
+  opportunityId: string;
+  personId: PersonId;
+  answer?: string;
+  createdAt: Instant;
+}
+
 export type { CurrencyCode };

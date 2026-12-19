@@ -171,7 +171,8 @@ function SignIn() {
     if (!/^\S+@\S+\.\S+$/.test(email)) return setMsg({ tone: 'error', text: 'Escribe un correo válido.' });
     if (kind !== 'link' && password.length < 8) return setMsg({ tone: 'error', text: 'La contraseña necesita al menos 8 caracteres.' });
     setBusy(kind);
-    const redirect = window.location.origin;
+    // Return to the page that was opened (e.g. an opportunity link shared by email).
+    const redirect = `${window.location.origin}${window.location.pathname}${window.location.search}`;
     const res =
       kind === 'signin'
         ? await supabase.auth.signInWithPassword({ email, password })

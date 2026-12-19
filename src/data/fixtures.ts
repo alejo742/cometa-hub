@@ -24,6 +24,8 @@ import type {
   Resource,
   Therapist,
   TherapistAssignment,
+  Opportunity,
+  OpportunitySignup,
   Submission,
 } from '../domain/types';
 
@@ -719,6 +721,41 @@ export function buildAvailability(now: number): AvailabilityProfile[] {
     },
   ];
 }
+
+export const OPPORTUNITY_TAGS = ['Voluntariado', 'Eventos', 'Mentoría', 'Talleres', 'Postulantes'];
+
+export const opportunities: Opportunity[] = [
+  {
+    id: 'op-feria', title: 'Voluntarios para la feria de postulación 2027', tags: ['Voluntariado', 'Eventos'],
+    description: 'Acompaña a postulantes en la feria: resolver dudas, guiar por los stands y compartir tu experiencia (sintético).',
+    happensOn: '2027-01-16', closesOn: '2026-12-15', capacity: 8, state: 'open', createdAt: t('2026-11-26T15:00:00Z'), createdBy: 'p-carmen',
+    question: '¿En qué horario puedes ayudar?',
+  },
+  {
+    id: 'op-panel', title: 'Panel: vida universitaria en EE. UU.', tags: ['Eventos'],
+    description: 'Comparte en un panel virtual cómo fue tu primer año. 45 minutos, con moderación del equipo (sintético).',
+    happensOn: '2026-12-12', closesOn: '2026-12-09', capacity: 4, state: 'open', createdAt: t('2026-11-28T15:00:00Z'), createdBy: 'p-carmen',
+  },
+  {
+    id: 'op-ensayos', title: 'Revisores de ensayos para postulantes', tags: ['Mentoría', 'Postulantes'],
+    description: 'Lee y comenta dos ensayos de postulantes antes del cierre (sintético).',
+    closesOn: '2026-12-20', capacity: 3, state: 'open', createdAt: t('2026-11-20T15:00:00Z'), createdBy: 'p-carmen',
+  },
+  {
+    id: 'op-video', title: 'Video de bienvenida para la cohorte 2027', tags: ['Voluntariado'],
+    description: 'Graba un saludo corto para la nueva cohorte (sintético).',
+    closesOn: '2026-11-30', state: 'closed', createdAt: t('2026-11-01T15:00:00Z'), createdBy: 'p-carmen',
+  },
+];
+
+export const opportunitySignups: OpportunitySignup[] = [
+  { id: 'os-1', opportunityId: 'op-feria', personId: 'p-diego', answer: 'Mañanas', createdAt: t('2026-11-27T15:00:00Z') },
+  { id: 'os-2', opportunityId: 'op-feria', personId: 'p-ana', answer: 'Todo el día', createdAt: t('2026-11-27T18:00:00Z') },
+  { id: 'os-3', opportunityId: 'op-ensayos', personId: 'p-ana', createdAt: t('2026-11-21T15:00:00Z') },
+  { id: 'os-4', opportunityId: 'op-ensayos', personId: 'p-lucia', createdAt: t('2026-11-22T15:00:00Z') },
+  { id: 'os-5', opportunityId: 'op-ensayos', personId: 'p-mateo', createdAt: t('2026-11-23T15:00:00Z') },
+  { id: 'os-6', opportunityId: 'op-video', personId: 'p-valeria', createdAt: t('2026-11-10T15:00:00Z') },
+];
 
 export const therapists: Therapist[] = [
   { id: 'th-1', name: 'Terapeuta A (ficticia)', bookingUrl: 'https://example.org/agenda/terapeuta-a' },

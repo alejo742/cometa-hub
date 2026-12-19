@@ -31,7 +31,7 @@ function loadStoredState(): AppState | null {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AppState;
-    return parsed.schema === 2 ? parsed : null;
+    return parsed.schema === 3 ? parsed : null;
   } catch {
     return null;
   }

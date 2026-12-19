@@ -56,6 +56,16 @@ const SCREENS = {
   'trajectory-report': async (p) => go(p, '/trayectoria/reporte'),
   'community-call': async (p) => go(p, '/comunidad/convocatoria'),
   wellbeing: async (p) => go(p, '/bienestar'),
+  opportunities: async (p) => go(p, '/oportunidades'),
+  opportunity: async (p) => go(p, '/oportunidades/op-feria'),
+  'staff-opportunity': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/oportunidades/op-feria');
+  },
+  'staff-new-opportunity': async (p) => {
+    await role(p, 'Staff');
+    await go(p, '/staff/oportunidades/nueva');
+  },
   grades: async (p) => go(p, '/gestiones/a-val-notas2'),
   'staff-mentoring': async (p) => {
     await role(p, 'Staff');

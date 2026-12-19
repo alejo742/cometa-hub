@@ -1360,6 +1360,54 @@ table.compact td.num {
   gap: var(--s-1);
   font-size: 0.9rem;
 }
+.opp-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.opp-card {
+  height: 100%;
+  align-content: start;
+  gap: var(--s-2);
+}
+.opp-title {
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+.opp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  color: var(--c-muted);
+}
+.opp-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.opp-card .pill {
+  justify-self: start;
+}
+.share-link {
+  overflow-wrap: anywhere;
+  color: var(--c-muted);
+}
+.home-label {
+  margin-bottom: var(--s-3);
+}
+.home-section-head .home-label {
+  margin-bottom: 0;
+}
+.home-section {
+  margin-top: var(--s-7);
+}
+.home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
 .chips {
   list-style: none;
   margin: 0;

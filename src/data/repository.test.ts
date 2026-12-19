@@ -207,4 +207,18 @@ describe('repository submissions', () => {
     expect(repo.simulateMeetingReply(lucia.value.id)).toMatchObject({ ok: true, value: { state: 'confirmed' } });
     expect(repo.simulateMeetingReply(lucia.value.id).ok).toBe(false); // already answered
   });
+
+  it('opportunity sign-ups respect question, capacity, closing and duplicates', () => {
+    const repo = make();
+    const today = '2026-12-03';
+    expect(repo.signUpForOpportunity('op-feria', 'p-valeria', '', today).ok).toBe(false); // question required
+    const a = repo.signUpForOpportunity('op-feria', 'p-valeria', 'Tardes', today);
+    const b = repo.signUpForOpportunity('op-feria', 'p-valeria', 'Otra', today);
+    expect(a.ok && b.ok && a.value.id === b.value.id).toBe(true); // signing up twice keeps one sign-up
+    expect(repo.signUpForOpportunity('op-ensayos', 'p-valeria', '', today)).toMatchObject({ ok: false, error: 'Ya no quedan cupos.' });
+    expect(repo.signUpForOpportunity('op-video', 'p-diego', '', today).ok).toBe(false); // closed
+    expect(repo.signUpForOpportunity('op-panel', 'p-diego', '', '2026-12-10').ok).toBe(false); // past its closing date
+    expect(repo.createOpportunity({ title: 'x', description: '', tags: [], createdBy: 'p-carmen' }).ok).toBe(false); // needs a tag
+    expect(repo.createOpportunity({ title: 'x', description: '', tags: ['Eventos'], capacity: 0, createdBy: 'p-carmen' }).ok).toBe(false);
+  });
 });

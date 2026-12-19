@@ -47,7 +47,8 @@ _Prototype + connected pilot. Last updated 2026-12-18._
     - mentoring as call → sign-up (1–2 mentees) → staff assignment;
     - each becario's assigned therapist with a Google booking link.
   - Finished half-built pieces: meeting replies (accept/decline), education editing, staff request editing (deadline, add people).
-  - Checks: 40/40 unit, 143/143 journeys, 60/60 a11y, no layout overflow.
+  - Opportunities: staff post help-wanted items with tags and a shareable link; members sign up in the platform. Home shows «Te necesitamos» + «Oportunidades».
+  - Checks: 41/41 unit, 159/159 journeys, 68/68 a11y, no layout overflow.
 
 ## Now
 - Alejandro: share the hosted Cometa project's URL and publishable key (the root `.env` only has a database password; the Supabase CLI login only sees «La Comunidad»). Then:

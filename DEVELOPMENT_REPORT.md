@@ -197,8 +197,18 @@ Everything else stays on synthetic data until staff confirm the operating model 
   - education can be edited;
   - staff can change a request's deadline (open assignments follow it) and add people.
 
+### Opportunities (help wanted)
+
+- **Home.** It shows two kinds of need: «Te necesitamos» (the next thing assigned to you) and «Oportunidades» (up to three open ones you haven't joined). The open mentor call appears there as a Mentoría opportunity.
+- **Staff.** Staff publish an opportunity with:
+  - a title, a description and tags (presets Voluntariado, Eventos, Mentoría, Talleres, Postulantes, plus custom ones);
+  - optionally, an event date, a closing date, a spot limit and one question for whoever signs up.
+  - They get a link to paste into any email, see the sign-ups with their answers, and can close or reopen.
+- **Members.** Members sign up in the platform. A full or closed opportunity refuses new sign-ups, and signing up twice keeps a single entry. Members can cancel while it's open.
+- **Shared links and sign-in.** A shared link survives sign-in: the magic link now returns to the page that was opened. In Supabase Auth the redirect allow-list needs `<origin>/**`.
+
 ### Still open
 
-- **Connected mode.** These flows run in demo mode. On-demand starts and request editing return «Aún no disponible en modo conectado». Mentoring, meetings and therapist assignment remain synthetic in connected mode, and the server schema doesn't have them yet.
+- **Connected mode.** These flows, including opportunities, run in demo mode. On-demand starts and request editing return «Aún no disponible en modo conectado». Mentoring, meetings and therapist assignment remain synthetic in connected mode, and the server schema doesn't have them yet.
 - **Prod Supabase.** It is not connected. The root `.env` only holds a database password (not used), and the CLI login sees only the «La Comunidad» project.
 - **Booking links.** Therapist booking links point to example.org placeholders. Real links are personal, so they belong in the database, not in this public repository.

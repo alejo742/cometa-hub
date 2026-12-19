@@ -278,6 +278,36 @@ async function run(name, viewport, reducedMotion) {
     check(P('J3 mentor sees assigned mentee'), (await visible(page, 'Acompañas')) && (await page.locator('main li', { hasText: 'Sofía' }).first().isVisible()));
   });
 
+  // ---------------- Opportunities: staff publish with tags, share a link, members sign up
+  await soft(P('opportunities'), async () => {
+    await nav(page, '/');
+    check(P('home shows what you must do and opportunities'), (await visible(page, 'Te necesitamos')) && (await page.locator('main .opp-card').count()) >= 2);
+    await nav(page, '/oportunidades/op-feria');
+    await page.getByRole('button', { name: 'Me apunto' }).click();
+    check(P('opportunity question is required'), await visible(page, 'Responde la pregunta'));
+    await page.getByLabel('¿En qué horario puedes ayudar?').fill('Tardes');
+    await page.getByRole('button', { name: 'Me apunto' }).click();
+    check(P('member signs up through the platform'), await visible(page, 'Estás inscrita/o'));
+    await nav(page, '/oportunidades/op-ensayos');
+    check(P('full opportunity refuses sign-ups'), (await visible(page, 'Ya no quedan cupos')) && (await page.getByRole('button', { name: 'Me apunto' }).count()) === 0);
+    await setRole(page, 'Staff');
+    await nav(page, '/staff/oportunidades/nueva');
+    await page.locator('#op-title').fill('Voluntarios para el encuentro anual (sintético)');
+    await page.getByLabel('Voluntariado').check();
+    await page.locator('#op-custom').fill('Logística');
+    await page.locator('#op-cap').fill('5');
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await page.waitForURL(/\/staff\/oportunidades\/op-/);
+    const link = (await page.locator('.share-link').innerText()).trim();
+    check(P('staff gets a shareable link'), /\/oportunidades\/op-/.test(link), link);
+    await nav(page, '/staff/oportunidades/op-feria');
+    check(P('staff sees sign-ups with answers'), await waitVisible(page.locator('main .rows li', { hasText: 'Valeria' }).filter({ hasText: 'Tardes' })));
+    await setRole(page, 'Miembro');
+    await nav(page, new URL(link).pathname);
+    check(P('shared link opens the opportunity'), (await page.locator('main h1').innerText()).toLowerCase().includes('encuentro anual'));
+    check(P('custom tag shown'), await visible(page, 'Logística'));
+  });
+
   // ---------------- Becario-informed features
   await soft(P('features'), async () => {
     // Wellbeing: assigned therapist's booking page

@@ -5,6 +5,7 @@ import { ME } from '../data/fixtures';
 import { assignmentsAwaitingStaff, personName } from '../data/selectors';
 import { STATE_TONE, isAwaitingMember, isAwaitingStaff } from '../domain/requests';
 import type { AppState } from '../data/repository';
+import { todayIso } from '../data/clock';
 import {
   BookOpen,
   Briefcase,
@@ -31,6 +32,8 @@ import {
   Users,
   Wallet,
   HandCoins,
+  HandHelping,
+  LayoutGrid,
   HeartHandshake,
   type LucideIcon,
 } from 'lucide-react';
@@ -114,6 +117,18 @@ export function memberNav(s: AppState): { home: NavItem; groups: NavGroup[]; ext
         ],
       },
       {
+        id: 'oportunidades',
+        label: 'Oportunidades',
+        icon: HandHelping,
+        match: ['/oportunidades'],
+        items: [
+          { to: '/oportunidades', label: 'Todas', icon: LayoutGrid },
+          ...s.opportunities
+            .filter((o) => o.state === 'open' && !(o.closesOn && o.closesOn < todayIso()))
+            .map((o) => ({ to: `/oportunidades/${o.id}`, label: o.title, tone: s.opportunitySignups.some((x) => x.opportunityId === o.id && x.personId === ME) ? ('done' as const) : ('neutral' as const) })),
+        ],
+      },
+      {
         id: 'recursos',
         label: 'Recursos',
         icon: BookOpen,
@@ -152,6 +167,16 @@ export function staffNav(s: AppState): { home: NavItem; groups: NavGroup[]; extr
         items: [
           ...s.requestDefinitions.map((d) => ({ to: `/staff/solicitudes/${d.id}`, label: short(d.title), icon: FileText })),
           { to: '/staff/solicitudes/nueva', label: 'Nueva solicitud', icon: Plus },
+        ],
+      },
+      {
+        id: 'oportunidades-staff',
+        label: 'Oportunidades',
+        icon: HandHelping,
+        match: ['/staff/oportunidades'],
+        items: [
+          ...s.opportunities.map((o) => ({ to: `/staff/oportunidades/${o.id}`, label: o.title, tone: o.state === 'open' ? ('action' as const) : ('neutral' as const) })),
+          { to: '/staff/oportunidades/nueva', label: 'Nueva oportunidad', icon: Plus },
         ],
       },
       {
